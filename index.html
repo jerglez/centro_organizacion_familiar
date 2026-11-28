@@ -1052,6 +1052,11 @@
         <input type="text" id="cuenta-campo-institucion" placeholder="Ej. Banreservas">
       </div>
       <div>
+        <label for="cuenta-campo-digitos">Últimos 4 dígitos de tus tarjetas (opcional)</label>
+        <input type="text" id="cuenta-campo-digitos" placeholder="Ej. 7973, 4881" maxlength="40" inputmode="numeric">
+        <div class="texto-sync" style="white-space:normal; margin-top:4px;">Sirve para asignar a esta cuenta los consumos que llegan por correo del banco.</div>
+      </div>
+      <div>
         <label for="cuenta-campo-saldo" id="cuenta-label-saldo">Saldo inicial (RD$)</label>
         <input type="number" id="cuenta-campo-saldo" step="0.01" value="0">
         <p id="cuenta-nota-saldo" class="vacio" style="display:none; text-align:left; margin:4px 0 0;">No editable después de creada — usa "Ajustar saldo" en la lista para corregirlo.</p>
@@ -1285,19 +1290,24 @@
         <select id="pendiente-campo-tipo" onchange="actualizarSelectsPendiente()">
           <option value="gasto">Gasto</option>
           <option value="ingreso">Ingreso</option>
+          <option value="retiro">Retiro de efectivo</option>
         </select>
       </div>
       <div>
         <label for="pendiente-campo-monto">Monto (RD$)</label>
         <input type="number" id="pendiente-campo-monto" step="0.01" min="0.01" required>
       </div>
-      <div>
+      <div id="pendiente-grupo-categoria">
         <label for="pendiente-campo-categoria">Categoría</label>
         <select id="pendiente-campo-categoria"></select>
       </div>
       <div>
-        <label for="pendiente-campo-cuenta">Cuenta</label>
+        <label for="pendiente-campo-cuenta" id="pendiente-label-cuenta">Cuenta</label>
         <select id="pendiente-campo-cuenta"></select>
+      </div>
+      <div id="pendiente-grupo-destino" style="display:none;">
+        <label for="pendiente-campo-destino">Cuenta de efectivo (destino)</label>
+        <select id="pendiente-campo-destino"></select>
       </div>
       <div>
         <label for="pendiente-campo-fecha">Fecha</label>
@@ -1311,6 +1321,7 @@
         <label for="pendiente-campo-descripcion">Descripción (opcional)</label>
         <input type="text" id="pendiente-campo-descripcion">
       </div>
+      <p id="pendiente-info" class="texto-sync" style="grid-column:1 / -1; white-space:normal; margin:0; display:none; font-style:italic;"></p>
       <div class="campo-ancho" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
         <button type="submit" class="guardar" id="pendiente-btn-guardar" style="flex:1;">Guardar como pendiente</button>
         <button type="button" class="guardar" id="pendiente-btn-aprobar" onclick="guardarPendienteForm(null, true)" style="flex:1; background:var(--verde);">Guardar y aprobar</button>
@@ -1810,7 +1821,7 @@
 
   // Solo tu actualizas este numero (version semantica); la fecha ya no se escribe a mano,
   // se calcula sola con document.lastModified (la fecha real con la que GitHub sirvio el archivo).
-  const VERSION_APP = "28.0";
+  const VERSION_APP = "29.0";
 
   const fechaModificacion = new Date(document.lastModified);
   const fechaFormateada = fechaModificacion.toLocaleString('es-DO', {
@@ -2449,6 +2460,8 @@
     const activa = esCuentaActiva(cuenta);
 
     let detalleExtra = cuenta['Tipo'] + (cuenta['Institucion'] ? ' · ' + cuenta['Institucion'] : '');
+    const digitosTarjeta = String(cuenta['Ultimos digitos'] || '').match(/\d{4}/g);
+    if (digitosTarjeta) detalleExtra += ' · Tarjeta ••' + digitosTarjeta.join(', ••');
     let badgeCuenta = '';
     let consumoLimite = null;
     if (!activa) {
@@ -2695,6 +2708,7 @@
     document.getElementById('cuenta-campo-tipo').value = cuenta['Tipo'];
     document.getElementById('cuenta-campo-nombre').value = cuenta['Nombre'];
     document.getElementById('cuenta-campo-institucion').value = cuenta['Institucion'] || '';
+    document.getElementById('cuenta-campo-digitos').value = cuenta['Ultimos digitos'] || '';
     document.getElementById('cuenta-campo-saldo').value = cuenta['Saldo inicial'] || 0;
     document.getElementById('cuenta-campo-saldo').disabled = true;
     document.getElementById('cuenta-nota-saldo').style.display = 'block';
@@ -2809,6 +2823,7 @@
       nombre: document.getElementById('cuenta-campo-nombre').value.trim(),
       tipo: tipo,
       institucion: document.getElementById('cuenta-campo-institucion').value.trim(),
+      ultimosDigitos: document.getElementById('cuenta-campo-digitos').value.trim(),
       saldoInicial: parseFloat(document.getElementById('cuenta-campo-saldo').value) || 0,
       fechaCorte: tipo === 'Tarjeta de credito' ? document.getElementById('cuenta-campo-corte').value : '',
       fechaLimitePago: tipo === 'Tarjeta de credito' ? document.getElementById('cuenta-campo-limite-pago').value : '',
@@ -6246,7 +6261,12 @@
 
   // Un pendiente parece duplicado si ya hay una transaccion del mismo tipo y
   // monto, con fecha a menos de ~1.5 dias, y (si ambos tienen cuenta) la misma.
+  function simboloMoneda(moneda) {
+    return moneda === 'USD' ? 'US$' : (moneda && moneda !== 'DOP' ? moneda + ' ' : 'RD$');
+  }
+
   function esDuplicadoProbable(p) {
+    if (p['Tipo'] === 'retiro') return false; // un retiro es una transferencia, no se compara con gastos
     const monto = parseFloat(p['Monto']) || 0;
     if (monto <= 0 || !p['Fecha']) return false;
     const textoFecha = String(p['Fecha']);
@@ -6306,12 +6326,19 @@
 
     items.forEach((p, indice) => {
       const esPendiente = p['Estado'] === 'Pendiente';
-      const monto = parseFloat(p['Monto']) || 0;
       const tipo = p['Tipo'];
+      const esRetiro = tipo === 'retiro';
+      const monto = parseFloat(p['Monto']) || 0;
+      const montoOriginal = parseFloat(p['Monto original']) || 0;
+      const otraMoneda = !!p['Moneda'] && p['Moneda'] !== 'DOP';
+      const sinMontoRD = !(monto > 0);
       const fecha = p['Fecha'] ? new Date(p['Fecha']).toLocaleDateString('es-DO') : 'Sin fecha';
       const titulo = p['Comercio'] || p['Descripcion'] || '(sin descripción)';
+      const revisar = esPendiente && p['Requiere revision'] === 'Si';
 
       let badges = '';
+      if (revisar) badges += '<span class="badge-alerta exceso">Revisar</span>';
+      if (esRetiro) badges += '<span class="badge-alerta" style="background:var(--teal-claro); color:var(--teal-oscuro);">Retiro</span>';
       if (esPendiente && esDuplicadoProbable(p)) badges += '<span class="badge-alerta prealerta">Posible duplicado</span>';
       if (!esPendiente) {
         badges += p['Estado'] === 'Aprobada'
@@ -6319,16 +6346,28 @@
           : '<span class="badge-alerta exceso">Rechazada</span>';
       }
 
-      const faltantes = [];
-      if (!p['Categoria']) faltantes.push('categoría');
-      if (!p['Cuenta']) faltantes.push('cuenta');
-      const lineaDatos = esPendiente
-        ? escaparHtml(p['Categoria'] || '⚠ sin categoría') + ' · ' + escaparHtml(p['Cuenta'] || '⚠ sin cuenta') + ' · ' + fecha
-        : escaparHtml(p['Categoria'] || '') + ' · ' + escaparHtml(p['Cuenta'] || '') + ' · ' + fecha;
+      let lineaDatos;
+      if (esRetiro) {
+        lineaDatos = escaparHtml(p['Cuenta'] || (esPendiente ? '⚠ sin cuenta' : '')) + ' → ' +
+                     escaparHtml(p['Cuenta destino'] || (esPendiente ? '⚠ sin cuenta de efectivo' : '')) + ' · ' + fecha;
+      } else if (esPendiente) {
+        lineaDatos = escaparHtml(p['Categoria'] || '⚠ sin categoría') + ' · ' + escaparHtml(p['Cuenta'] || '⚠ sin cuenta') + ' · ' + fecha;
+      } else {
+        lineaDatos = escaparHtml(p['Categoria'] || '') + ' · ' + escaparHtml(p['Cuenta'] || '') + ' · ' + fecha;
+      }
       const lineaOrigen = esPendiente
-        ? 'Origen: ' + escaparHtml(p['Fuente'] || 'manual') + ' · registrado por ' + escaparHtml(p['Creado por'] || '')
+        ? 'Origen: ' + (p['Banco'] ? 'correo de ' + escaparHtml(p['Banco']) : escaparHtml(p['Fuente'] || 'manual') + ' · registrado por ' + escaparHtml(p['Creado por'] || ''))
         : (p['Estado'] === 'Aprobada' ? 'Aprobado' : 'Rechazado') + ' por ' + escaparHtml(p['Resuelto por'] || '') +
           (p['Fecha resolucion'] ? ' · ' + new Date(p['Fecha resolucion']).toLocaleDateString('es-DO') : '');
+      const nota = (esPendiente && p['Nota'])
+        ? `<div class="detalle" style="font-style:italic;${revisar ? ' color:var(--coral);' : ''}">${escaparHtml(p['Nota'])}</div>` : '';
+
+      const signo = tipo === 'ingreso' ? '+' : '-';
+      const formato = n => n.toLocaleString('es-DO', {minimumFractionDigits:2});
+      const textoMonto = !sinMontoRD
+        ? signo + 'RD$' + formato(monto)
+        : (otraMoneda && montoOriginal > 0 ? signo + simboloMoneda(p['Moneda']) + formato(montoOriginal) : '—');
+      const claseMonto = tipo === 'ingreso' ? 'ingreso' : (tipo === 'gasto' ? 'gasto' : '');
 
       const acciones = esPendiente ? `
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; align-items:center;">
@@ -6352,8 +6391,9 @@
             <div class="categoria fila-titulo-badge"><span class="texto-titulo">${escaparHtml(titulo)}</span>${badges}</div>
             <div class="detalle">${lineaDatos}</div>
             <div class="detalle">${lineaOrigen}</div>
+            ${nota}
           </div>
-          <span class="item-monto cifra ${tipo}">${tipo === 'ingreso' ? '+' : '-'}RD$${monto.toLocaleString('es-DO', {minimumFractionDigits:2})}</span>
+          <span class="item-monto cifra ${claseMonto}">${textoMonto}</span>
         </div>
         ${acciones}
       `;
@@ -6363,12 +6403,20 @@
 
   // Rellena los selectores de categoria y cuenta segun el tipo elegido, sin
   // perder lo que ya estaba seleccionado (si sigue siendo valido).
-  function actualizarSelectsPendiente(cuentaPref, categoriaPref) {
+  function actualizarSelectsPendiente(cuentaPref, categoriaPref, destinoPref) {
     const tipo = document.getElementById('pendiente-campo-tipo').value;
+    const esRetiro = tipo === 'retiro';
     const selCat = document.getElementById('pendiente-campo-categoria');
     const selCue = document.getElementById('pendiente-campo-cuenta');
+    const selDes = document.getElementById('pendiente-campo-destino');
     const catActual = categoriaPref !== undefined ? categoriaPref : selCat.value;
     const cueActual = cuentaPref !== undefined ? cuentaPref : selCue.value;
+    const desActual = destinoPref !== undefined ? destinoPref : selDes.value;
+
+    // Un retiro no lleva categoria: es una transferencia de una cuenta al efectivo.
+    document.getElementById('pendiente-grupo-categoria').style.display = esRetiro ? 'none' : '';
+    document.getElementById('pendiente-grupo-destino').style.display = esRetiro ? '' : 'none';
+    document.getElementById('pendiente-label-cuenta').textContent = esRetiro ? 'Cuenta de origen' : 'Cuenta';
 
     selCat.innerHTML = '<option value="">(elige una categoría)</option>';
     categoriasCache.filter(cat => cat['Tipo (ingreso/gasto)'] === tipo).forEach(cat => {
@@ -6379,9 +6427,9 @@
     });
     if (catActual && Array.from(selCat.options).some(o => o.value === catActual)) selCat.value = catActual;
 
-    const tiposPermitidos = tipo === 'ingreso'
-      ? ['Ahorro', 'Debito', 'Efectivo', 'Inversion']
-      : ['Ahorro', 'Debito', 'Efectivo', 'Tarjeta de credito'];
+    const tiposPermitidos = esRetiro
+      ? ['Ahorro', 'Debito', 'Tarjeta de credito']
+      : (tipo === 'ingreso' ? ['Ahorro', 'Debito', 'Efectivo', 'Inversion'] : ['Ahorro', 'Debito', 'Efectivo', 'Tarjeta de credito']);
     selCue.innerHTML = '<option value="">(elige una cuenta)</option>';
     cuentasCache.filter(esCuentaActiva).filter(cu => tiposPermitidos.includes(cu['Tipo'])).forEach(cu => {
       const o = document.createElement('option');
@@ -6390,6 +6438,15 @@
       selCue.appendChild(o);
     });
     if (cueActual && Array.from(selCue.options).some(o => o.value === cueActual)) selCue.value = cueActual;
+
+    selDes.innerHTML = '<option value="">(elige la cuenta de efectivo)</option>';
+    cuentasCache.filter(esCuentaActiva).filter(cu => cu['Tipo'] === 'Efectivo').forEach(cu => {
+      const o = document.createElement('option');
+      o.value = cu['Nombre'];
+      o.textContent = cu['Nombre'];
+      selDes.appendChild(o);
+    });
+    if (desActual && Array.from(selDes.options).some(o => o.value === desActual)) selDes.value = desActual;
   }
 
   // ---- Interpretacion de texto libre (reglas simples, sin servicios externos) ----
@@ -6593,7 +6650,10 @@
     document.getElementById('pendiente-campo-descripcion').value = datos.descripcion || '';
     document.getElementById('pendiente-campo-fuente').value = datos.fuente || 'manual';
     document.getElementById('pendiente-campo-texto-original').value = datos.textoOriginal || '';
-    actualizarSelectsPendiente(datos.cuenta || '', datos.categoria || '');
+    actualizarSelectsPendiente(datos.cuenta || '', datos.categoria || '', datos.destino || '');
+    const info = document.getElementById('pendiente-info');
+    info.textContent = datos.info || '';
+    info.style.display = datos.info ? 'block' : 'none';
     document.getElementById('pendiente-btn-guardar').textContent = id ? 'Guardar cambios' : 'Guardar como pendiente';
     document.getElementById('pendiente-form-contenedor').style.display = 'block';
     document.getElementById('form-pendiente').scrollIntoView({ behavior: 'smooth' });
@@ -6609,10 +6669,12 @@
       fecha: fecha && !isNaN(fecha) ? fechaLocalISO(fecha) : '',
       cuenta: p['Cuenta'],
       categoria: p['Categoria'],
+      destino: p['Cuenta destino'],
       comercio: p['Comercio'],
       descripcion: p['Descripcion'],
       fuente: p['Fuente'],
-      textoOriginal: p['Texto original']
+      textoOriginal: p['Texto original'],
+      info: p['Nota'] || ''
     }, id);
   }
 
@@ -6630,6 +6692,7 @@
       fecha: document.getElementById('pendiente-campo-fecha').value,
       categoria: document.getElementById('pendiente-campo-categoria').value,
       cuenta: document.getElementById('pendiente-campo-cuenta').value,
+      cuentaDestino: document.getElementById('pendiente-campo-destino').value,
       comercio: document.getElementById('pendiente-campo-comercio').value.trim(),
       descripcion: document.getElementById('pendiente-campo-descripcion').value.trim(),
       fuente: document.getElementById('pendiente-campo-fuente').value || 'manual',
@@ -6637,7 +6700,16 @@
     };
 
     if (!(payload.monto > 0)) { mostrarMensaje('Ingresa un monto mayor que cero', 'error'); return false; }
-    if (aprobar && (!payload.categoria || !payload.cuenta)) {
+    if (payload.tipo === 'retiro') {
+      if (aprobar && (!payload.cuenta || !payload.cuentaDestino)) {
+        mostrarMensaje('Para aprobar un retiro elige la cuenta de origen y la cuenta de efectivo', 'error');
+        return false;
+      }
+      if (payload.cuenta && payload.cuenta === payload.cuentaDestino) {
+        mostrarMensaje('La cuenta de origen y la de efectivo no pueden ser la misma', 'error');
+        return false;
+      }
+    } else if (aprobar && (!payload.categoria || !payload.cuenta)) {
       mostrarMensaje('Para aprobar elige la categoría y la cuenta', 'error');
       return false;
     }
@@ -6673,6 +6745,7 @@
         }
         mostrarMensaje('Movimiento aprobado y registrado', 'ok');
         await cargarTransacciones();
+        await cargarTransferencias();
       } else {
         mostrarMensaje(pendienteEditandoId ? 'Pendiente actualizado' : 'Guardado como pendiente', 'ok');
       }
@@ -6690,7 +6763,19 @@
   async function aprobarPendienteUI(id) {
     const p = pendientesCache.find(x => String(x['ID']) === String(id));
     if (!p) return;
-    if (!p['Categoria'] || !p['Cuenta']) {
+    const otraMoneda = !!p['Moneda'] && p['Moneda'] !== 'DOP';
+    if (!(parseFloat(p['Monto']) > 0)) {
+      mostrarMensaje(otraMoneda ? 'Escribe el equivalente en RD$ y aprueba desde el formulario' : 'Falta el monto — complétalo y aprueba desde el formulario', 'error');
+      editarPendiente(id);
+      return;
+    }
+    if (p['Tipo'] === 'retiro') {
+      if (!p['Cuenta'] || !p['Cuenta destino']) {
+        mostrarMensaje('Falta la cuenta de origen o la de efectivo — complétalas y aprueba desde el formulario', 'error');
+        editarPendiente(id);
+        return;
+      }
+    } else if (!p['Categoria'] || !p['Cuenta']) {
       mostrarMensaje('Falta la categoría o la cuenta — complétalas y aprueba desde el formulario', 'error');
       editarPendiente(id);
       return;
@@ -6700,8 +6785,9 @@
     try {
       const resp = await llamarAPI('aprobarPendiente', { id: id });
       if (resp.ok) {
-        mostrarMensaje('Movimiento aprobado y registrado', 'ok');
+        mostrarMensaje(p['Tipo'] === 'retiro' ? 'Retiro aprobado y registrado como transferencia a efectivo' : 'Movimiento aprobado y registrado', 'ok');
         await cargarTransacciones();
+        await cargarTransferencias();
         await cargarPendientes();
         actualizarUltimaSincronizacion();
       } else {
