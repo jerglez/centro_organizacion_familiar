@@ -946,11 +946,19 @@
         </div>
       </div>
     </div>
-    <div class="campo-ancho" style="margin-bottom:0.9rem; max-width:260px;">
-      <label for="filtro-mov-cuenta" style="display:block; font-size:0.78rem; color:var(--texto-secundario); margin-bottom:4px;">Cuenta</label>
-      <select id="filtro-mov-cuenta" onchange="cambiarFiltroCuentaMovimientos()" style="width:100%; padding:0.5rem 0.6rem; border-radius:8px; border:1px solid var(--borde);">
-        <option value="">Todas las cuentas</option>
-      </select>
+    <div style="display:flex; gap:0.8rem; flex-wrap:wrap; margin-bottom:0.9rem;">
+      <div class="campo-ancho" style="flex:1 1 180px; max-width:260px;">
+        <label for="filtro-mov-cuenta" style="display:block; font-size:0.78rem; color:var(--texto-secundario); margin-bottom:4px;">Cuenta</label>
+        <select id="filtro-mov-cuenta" onchange="cambiarFiltroCuentaMovimientos()" style="width:100%; padding:0.5rem 0.6rem; border-radius:8px; border:1px solid var(--borde);">
+          <option value="">Todas las cuentas</option>
+        </select>
+      </div>
+      <div class="campo-ancho" style="flex:1 1 180px; max-width:260px;">
+        <label for="filtro-mov-categoria" style="display:block; font-size:0.78rem; color:var(--texto-secundario); margin-bottom:4px;">Categoría</label>
+        <select id="filtro-mov-categoria" onchange="cambiarFiltroCategoriaMovimientos()" style="width:100%; padding:0.5rem 0.6rem; border-radius:8px; border:1px solid var(--borde);">
+          <option value="">Todas las categorías</option>
+        </select>
+      </div>
     </div>
     <div id="resumen-filtro-movimientos" class="detalle" style="display:none; margin-bottom:0.6rem; font-size:0.85rem;"></div>
     <ul id="lista-transacciones">
@@ -1052,9 +1060,9 @@
         <input type="text" id="cuenta-campo-institucion" placeholder="Ej. Banreservas">
       </div>
       <div>
-        <label for="cuenta-campo-digitos">Últimos 4 dígitos de tus tarjetas (opcional)</label>
-        <input type="text" id="cuenta-campo-digitos" placeholder="Ej. 7973, 4881" maxlength="40" inputmode="numeric">
-        <div class="texto-sync" style="white-space:normal; margin-top:4px;">Sirve para asignar a esta cuenta los consumos que llegan por correo del banco.</div>
+        <label for="cuenta-campo-digitos">Últimos 4 dígitos de tus tarjetas o de la cuenta (opcional)</label>
+        <input type="text" id="cuenta-campo-digitos" placeholder="Ej. 7973, 0029" maxlength="40" inputmode="numeric">
+        <div class="texto-sync" style="white-space:normal; margin-top:4px;">Los que muestra el banco (de la tarjeta o del número de cuenta). Sirven para asignar a esta cuenta lo que llega por correo; puedes poner varios.</div>
       </div>
       <div>
         <label for="cuenta-campo-saldo" id="cuenta-label-saldo">Saldo inicial (RD$)</label>
@@ -1291,6 +1299,7 @@
           <option value="gasto">Gasto</option>
           <option value="ingreso">Ingreso</option>
           <option value="retiro">Retiro de efectivo</option>
+          <option value="transferencia">Transferencia entre mis cuentas</option>
         </select>
       </div>
       <div>
@@ -1306,7 +1315,7 @@
         <select id="pendiente-campo-cuenta"></select>
       </div>
       <div id="pendiente-grupo-destino" style="display:none;">
-        <label for="pendiente-campo-destino">Cuenta de efectivo (destino)</label>
+        <label for="pendiente-campo-destino" id="pendiente-label-destino">Cuenta de efectivo (destino)</label>
         <select id="pendiente-campo-destino"></select>
       </div>
       <div>
@@ -1436,6 +1445,33 @@
       </div>
     </form>
     </div>
+  </section>
+
+  <section class="bloque" id="bloque-presupuesto-sugerido">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:0.5rem;">
+      <h3 style="margin:0;">Presupuesto sugerido</h3>
+      <button type="button" class="secundario" style="width:auto; padding:0.35rem 0.8rem; font-size:0.82rem;" onclick="pseAbrirConfig()">Ajustar</button>
+    </div>
+    <p class="vacio" style="text-align:left; margin:0 0 0.9rem;">Una propuesta de límite por categoría para este mes, calculada con lo que gastaste en tus últimos meses. Tú decides si la aplicas.</p>
+
+    <div id="pse-config" style="display:none; border:1px solid var(--borde); border-radius:10px; padding:12px; margin-bottom:1rem;">
+      <label for="pse-meta-tipo">Meta de ahorro</label>
+      <div style="display:flex; gap:8px; margin-bottom:0.6rem;">
+        <select id="pse-meta-tipo" style="flex:1;"><option value="porcentaje">% del ingreso</option><option value="monto">Monto fijo (RD$)</option></select>
+        <input type="number" id="pse-meta-valor" min="0" step="0.01" style="flex:1;">
+      </div>
+      <label for="pse-ingreso-manual">Ingreso mensual esperado (opcional)</label>
+      <input type="number" id="pse-ingreso-manual" min="0" step="0.01" placeholder="Si lo dejas vacío, se usa el promedio de tus ingresos" style="margin-bottom:0.6rem;">
+      <label>Tipo de cada categoría</label>
+      <p class="detalle" style="margin:0 0 6px; white-space:normal;">Las fijas y las esenciales no se recortan; el ahorro sale de las ajustables.</p>
+      <div id="pse-clases" style="margin-bottom:0.8rem;"></div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="guardar" style="flex:1;" onclick="pseGuardarConfig()">Guardar</button>
+        <button type="button" class="secundario" onclick="pseCerrarConfig()">Cancelar</button>
+      </div>
+    </div>
+
+    <div id="pse-contenido"><p class="vacio">Cargando...</p></div>
   </section>
   </div>
 
@@ -1821,7 +1857,7 @@
 
   // Solo tu actualizas este numero (version semantica); la fecha ya no se escribe a mano,
   // se calcula sola con document.lastModified (la fecha real con la que GitHub sirvio el archivo).
-  const VERSION_APP = "29.0";
+  const VERSION_APP = "32.0";
 
   const fechaModificacion = new Date(document.lastModified);
   const fechaFormateada = fechaModificacion.toLocaleString('es-DO', {
@@ -1845,6 +1881,16 @@
   let notificacionesCache = [];
   let notificacionesDescartadasLocal = new Set(); // "reconocidas" en esta sesion, sin cerrar el panel
   let intervaloSincronizacion = null;
+  // Sincronizacion: se consulta una "version" minuscula y los datos solo se descargan si cambiaron
+  // (antes se bajaba todo cada 10 segundos: 15 peticiones por vuelta, que se solapaban y agotaban Apps Script).
+  const INTERVALO_SYNC_MS = 15000;
+  const RECARGA_COMPLETA_MS = 5 * 60 * 1000; // red de seguridad: por si alguien edita la hoja a mano
+  let precarga = null;            // respuestas ya descargadas por la peticion unica "getTodo"
+  let versionDatos = null;        // version de los datos que se ven en pantalla (solo avanza cuando TODO se cargo bien)
+  let versionPrecarga = null;     // version que trajo la ultima peticion getTodo (aun sin confirmar)
+  let ultimaCargaCompleta = 0;
+  let sincronizando = false;      // una sola sincronizacion a la vez
+  let fallosSeguidos = 0;
   let horaInicioSesion = null; // se marca al mostrar el Dashboard; define el "periodo de gracia" de 1 minuto
 
   // ---------- Modo oscuro ----------
@@ -1876,6 +1922,8 @@
 
   function mostrarErrorLogin(texto) {
     tokenActual = null;
+    precarga = null;
+    versionDatos = null;
     document.getElementById('loading-screen').style.display = 'none';
     document.getElementById('login-screen').style.display = 'block';
     const errEl = document.getElementById('login-error');
@@ -1911,9 +1959,11 @@
 
       let cargaExitosa = true;
       try {
+        await precargarTodo(); // UNA peticion con todo (antes: 15). Si falla, cada modulo pide lo suyo como antes.
         await cargarDatosEsenciales();
       } catch (err) {
         cargaExitosa = false;
+        precarga = null;
       }
       if (!cargaExitosa) {
         mostrarErrorLogin('No se pudo cargar tu información. Verifica tu conexión a internet e intenta de nuevo.');
@@ -1935,9 +1985,12 @@
       // al mismo tiempo, causando fallos que antes se veian como el banner
       // de error apareciendo justo al iniciar sesion.
       await cargarDatosSecundariosConReintento();
+      precarga = null;
+      versionDatos = versionPrecarga; // confirmada: todo se cargo bien
+      ultimaCargaCompleta = Date.now();
 
       if (intervaloSincronizacion) clearInterval(intervaloSincronizacion);
-      intervaloSincronizacion = setInterval(sincronizarDatos, 10000); // cada 10 segundos
+      intervaloSincronizacion = setInterval(sincronizarDatos, INTERVALO_SYNC_MS);
       sincronizarDispositivoPushSilencioso(); // sin esperar: no retrasa nada de lo que ves
     } catch (err) {
       mostrarErrorLogin('No se pudo conectar con la API: ' + err.message);
@@ -1982,6 +2035,7 @@
       cargarUsuarios(),
       cargarNotificaciones(),
       cargarMetas(),
+      cargarConfigPresupuesto(),
       cargarInventario(),
       cargarPendientes()
     ]);
@@ -2010,7 +2064,28 @@
     }
   }
 
-  async function sincronizarDatos() {
+  // Descarga TODO en una sola peticion y deja las respuestas listas para que cada modulo las use
+  // sin ir a la red. Si falla (o el servidor es una version vieja), cada modulo pide lo suyo como antes.
+  async function precargarTodo() {
+    try {
+      const resp = await llamarAPI('getTodo');
+      if (resp && resp.ok && resp.datos) {
+        precarga = resp.datos;
+        versionPrecarga = resp.version !== undefined ? resp.version : null;
+        return true;
+      }
+    } catch (err) {
+      console.error('No se pudo precargar todo en una peticion:', err);
+    }
+    precarga = null;
+    versionPrecarga = null;
+    return false;
+  }
+
+  async function sincronizarDatos(forzar) {
+    if (sincronizando) return true; // nunca dos a la vez: las vueltas solapadas fueron la causa de los fallos
+    if (document.hidden && forzar !== true) return true; // pantalla oculta: no gasta datos ni cuota
+
     // No interrumpir si el usuario esta escribiendo/seleccionando algo en los formularios
     const elementoActivo = document.activeElement;
     const escribiendoEnFormulario = elementoActivo && (
@@ -2027,27 +2102,47 @@
       elementoActivo.closest('#form-pendiente') ||
       elementoActivo.closest('#entrada-rapida-pendiente')
     ) && (elementoActivo.tagName === 'INPUT' || elementoActivo.tagName === 'SELECT');
-
     if (escribiendoEnFormulario) return true;
 
-    // Todo va dentro de un try/catch: si algo falla (sin internet, Apps Script
-    // caido, etc.). Durante el primer minuto desde que se inicio sesion, un
-    // fallo se queda en silencio (dando tiempo a que termine de "asentarse").
-    // Pasado ese minuto, esto corre cada 10 segundos para sentirse "en tiempo
-    // real" — asi que ahi CUALQUIER fallo muestra el aviso de inmediato.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      document.getElementById('ultima-sync').textContent = 'Sin conexión: se reintentará al volver';
+      return false;
+    }
+
+    sincronizando = true;
     try {
-      await cargarDatosEsenciales();
-      await cargarDatosSecundarios();
+      // 1) Una consulta casi gratuita: ¿cambio algo desde la ultima vez?
+      const v = await llamarAPI('getVersion');
+      const versionServidor = v && v.ok && v.datos ? v.datos.version : null; // null = servidor viejo: se recarga siempre
+      const hayCambios = forzar === true || versionServidor === null || versionServidor !== versionDatos ||
+        (Date.now() - ultimaCargaCompleta) > RECARGA_COMPLETA_MS;
+
+      // 2) Solo si cambio, se descarga todo (en una peticion) y se redibuja
+      if (hayCambios) {
+        await precargarTodo();
+        try {
+          await cargarDatosEsenciales();
+          await cargarDatosSecundarios();
+        } finally {
+          precarga = null; // lo que no se uso no debe servir mas adelante: ya estaria viejo
+        }
+        versionDatos = versionServidor; // la version leida ANTES de cargar: si algo cambio mientras tanto, la proxima consulta lo ve
+        ultimaCargaCompleta = Date.now();
+      }
       actualizarUltimaSincronizacion();
       document.getElementById('banner-error-sync').style.display = 'none';
+      fallosSeguidos = 0;
       return true;
     } catch (err) {
       console.error('Error al sincronizar datos:', err);
+      fallosSeguidos++;
+      // Durante el primer minuto un fallo se queda en silencio (la app todavia se esta "asentando"); despues,
+      // el aviso solo aparece si fallan DOS vueltas seguidas (un tropiezo aislado ya se reintenta solo).
       const dentroDelPeriodoDeGracia = horaInicioSesion && (Date.now() - horaInicioSesion) < 60000;
-      if (!dentroDelPeriodoDeGracia) {
-        mostrarBannerErrorSync(err);
-      }
+      if (!dentroDelPeriodoDeGracia && fallosSeguidos >= 2) mostrarBannerErrorSync(err);
       return false;
+    } finally {
+      sincronizando = false;
     }
   }
 
@@ -2056,13 +2151,43 @@
     document.getElementById('banner-error-sync').style.display = 'flex';
   }
 
+  const esperar = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  // Las LECTURAS (get...) se reintentan solas hasta 3 veces con espera creciente y tienen limite de
+  // tiempo: un tropiezo pasajero de Apps Script ya no llega a verse. Las ESCRITURAS nunca se reintentan
+  // solas: si la primera llego al servidor y solo se perdio la respuesta, repetirla duplicaria el movimiento.
   async function llamarAPI(accion, payload) {
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ accion: accion, token: tokenActual, payload: payload || {} })
-    });
-    return res.json();
+    if (precarga && !payload && Object.prototype.hasOwnProperty.call(precarga, accion)) {
+      const respuesta = precarga[accion];
+      delete precarga[accion]; // se usa una sola vez
+      return respuesta;
+    }
+    const intentos = /^get/.test(accion) ? 3 : 1;
+    let ultimoError;
+    for (let intento = 1; intento <= intentos; intento++) {
+      const control = new AbortController();
+      const temporizador = setTimeout(() => control.abort(), 45000);
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ accion: accion, token: tokenActual, payload: payload || {} }),
+          signal: control.signal
+        });
+        const texto = await res.text();
+        try {
+          return JSON.parse(texto);
+        } catch (e) {
+          throw new Error('El servidor no respondió como se esperaba (HTTP ' + res.status + ')');
+        }
+      } catch (err) {
+        ultimoError = err && err.name === 'AbortError' ? new Error('El servidor tardó demasiado en responder') : err;
+      } finally {
+        clearTimeout(temporizador);
+      }
+      if (intento < intentos) await esperar(700 * intento * intento + Math.random() * 400);
+    }
+    throw ultimoError;
   }
 
   function mostrarMensaje(texto, tipo) {
@@ -2461,7 +2586,7 @@
 
     let detalleExtra = cuenta['Tipo'] + (cuenta['Institucion'] ? ' · ' + cuenta['Institucion'] : '');
     const digitosTarjeta = String(cuenta['Ultimos digitos'] || '').match(/\d{4}/g);
-    if (digitosTarjeta) detalleExtra += ' · Tarjeta ••' + digitosTarjeta.join(', ••');
+    if (digitosTarjeta) detalleExtra += ' · ••' + digitosTarjeta.join(', ••');
     let badgeCuenta = '';
     let consumoLimite = null;
     if (!activa) {
@@ -3522,6 +3647,49 @@
     renderizarListaTransacciones();
   }
 
+  let filtroCategoriaMovimientos = '';
+  const FILTRO_SIN_CATEGORIA = '__sin_categoria__';
+
+  function cambiarFiltroCategoriaMovimientos() {
+    filtroCategoriaMovimientos = document.getElementById('filtro-mov-categoria').value;
+    movimientosMostrados = MOVIMIENTOS_POR_PAGINA; // reiniciar la paginacion
+    renderizarListaTransacciones();
+  }
+
+  // Gastos e ingresos en grupos, y aparte las categorias que ya no existen pero aun tienen
+  // movimientos (si se borra una categoria, sus movimientos conservan el nombre).
+  function poblarSelectFiltroCategoriaMovimientos() {
+    const select = document.getElementById('filtro-mov-categoria');
+    const valorPrevio = filtroCategoriaMovimientos;
+    select.innerHTML = '<option value="">Todas las categorías</option>';
+    const agregarGrupo = (titulo, nombres) => {
+      if (!nombres.length) return;
+      const grupo = document.createElement('optgroup');
+      grupo.label = titulo;
+      nombres.forEach(n => {
+        const opt = document.createElement('option');
+        opt.value = n;
+        opt.textContent = n;
+        grupo.appendChild(opt);
+      });
+      select.appendChild(grupo);
+    };
+    const nombresDe = tipo => categoriasCache.filter(cat => cat['Tipo (ingreso/gasto)'] === tipo).map(cat => cat['Nombre']).sort((a, b) => String(a).localeCompare(String(b), 'es'));
+    const conocidas = new Set(categoriasCache.map(cat => cat['Nombre']));
+    const huerfanas = Array.from(new Set(transaccionesCache.map(t => t['Categoria']).filter(n => n && !conocidas.has(n)))).sort((a, b) => String(a).localeCompare(String(b), 'es'));
+    agregarGrupo('Gastos', nombresDe('gasto'));
+    agregarGrupo('Ingresos', nombresDe('ingreso'));
+    agregarGrupo('Categorías que ya no existen', huerfanas);
+    const sin = document.createElement('option');
+    sin.value = FILTRO_SIN_CATEGORIA;
+    sin.textContent = 'Sin categoría';
+    select.appendChild(sin);
+    // Si la categoria elegida ya no esta en la lista, se vuelve a "Todas" (no se queda un filtro invisible).
+    const sigue = valorPrevio && Array.from(select.querySelectorAll('option')).some(o => o.value === valorPrevio);
+    filtroCategoriaMovimientos = sigue ? valorPrevio : '';
+    select.value = filtroCategoriaMovimientos;
+  }
+
   function poblarSelectFiltroCuentaMovimientos() {
     const select = document.getElementById('filtro-mov-cuenta');
     const valorPrevio = select.value;
@@ -3537,6 +3705,7 @@
 
   function renderizarListaTransacciones() {
     poblarSelectFiltroCuentaMovimientos();
+    poblarSelectFiltroCategoriaMovimientos();
     const lista = document.getElementById('lista-transacciones');
     lista.innerHTML = '';
     const ordenados = transaccionesCache.slice().reverse();
@@ -3548,6 +3717,8 @@
       const fechaTransaccion = t['Fecha'] ? new Date(t['Fecha']) : null;
       if (!cumpleFiltroMovimientos(fechaTransaccion)) return false;
       if (filtroCuentaMovimientos && t['Cuenta'] !== filtroCuentaMovimientos) return false;
+      if (filtroCategoriaMovimientos === FILTRO_SIN_CATEGORIA) { if (t['Categoria']) return false; }
+      else if (filtroCategoriaMovimientos && t['Categoria'] !== filtroCategoriaMovimientos) return false;
       return true;
     });
 
@@ -3725,6 +3896,7 @@
       presupuestosCache = resp.datos;
       renderizarPresupuestosDashboard();
       renderizarPresupuestosModulo();
+      renderizarPresupuestoSugerido();
     }
   }
 
@@ -6265,8 +6437,24 @@
     return moneda === 'USD' ? 'US$' : (moneda && moneda !== 'DOP' ? moneda + ' ' : 'RD$');
   }
 
+  // Una transferencia entre tus cuentas puede ser avisada por dos bancos (el que la envia y el que
+  // la recibe), o ya haberse registrado a mano. Se compara con las transferencias existentes y con
+  // los demas pendientes del mismo tipo (mismo monto, fecha del mismo dia o contigua).
+  function esTransferenciaDuplicada(p) {
+    const monto = parseFloat(p['Monto']) || 0;
+    const fecha = p['Fecha'] ? new Date(p['Fecha']) : null;
+    if (!(monto > 0) || !fecha || isNaN(fecha)) return false;
+    const cercana = (otra, montoOtra) => {
+      const f = otra ? new Date(otra) : null;
+      return f && !isNaN(f) && Math.abs((parseFloat(montoOtra) || 0) - monto) < 0.005 && Math.round(Math.abs(f - fecha) / 86400000) <= 1;
+    };
+    if (transferenciasCache.some(t => cercana(t['Fecha'], t['Monto']))) return true;
+    return pendientesCache.some(o => String(o['ID']) !== String(p['ID']) && o['Estado'] === 'Pendiente' &&
+      (o['Tipo'] === 'transferencia' || o['Tipo'] === 'retiro') && cercana(o['Fecha'], o['Monto']));
+  }
+
   function esDuplicadoProbable(p) {
-    if (p['Tipo'] === 'retiro') return false; // un retiro es una transferencia, no se compara con gastos
+    if (p['Tipo'] === 'retiro' || p['Tipo'] === 'transferencia') return esTransferenciaDuplicada(p); // no se compara con gastos
     const monto = parseFloat(p['Monto']) || 0;
     if (monto <= 0 || !p['Fecha']) return false;
     const textoFecha = String(p['Fecha']);
@@ -6328,6 +6516,7 @@
       const esPendiente = p['Estado'] === 'Pendiente';
       const tipo = p['Tipo'];
       const esRetiro = tipo === 'retiro';
+      const esTransf = esRetiro || tipo === 'transferencia';
       const monto = parseFloat(p['Monto']) || 0;
       const montoOriginal = parseFloat(p['Monto original']) || 0;
       const otraMoneda = !!p['Moneda'] && p['Moneda'] !== 'DOP';
@@ -6338,7 +6527,7 @@
 
       let badges = '';
       if (revisar) badges += '<span class="badge-alerta exceso">Revisar</span>';
-      if (esRetiro) badges += '<span class="badge-alerta" style="background:var(--teal-claro); color:var(--teal-oscuro);">Retiro</span>';
+      if (esTransf) badges += '<span class="badge-alerta" style="background:var(--teal-claro); color:var(--teal-oscuro);">' + (esRetiro ? 'Retiro' : 'Transferencia') + '</span>';
       if (esPendiente && esDuplicadoProbable(p)) badges += '<span class="badge-alerta prealerta">Posible duplicado</span>';
       if (!esPendiente) {
         badges += p['Estado'] === 'Aprobada'
@@ -6347,9 +6536,9 @@
       }
 
       let lineaDatos;
-      if (esRetiro) {
+      if (esTransf) {
         lineaDatos = escaparHtml(p['Cuenta'] || (esPendiente ? '⚠ sin cuenta' : '')) + ' → ' +
-                     escaparHtml(p['Cuenta destino'] || (esPendiente ? '⚠ sin cuenta de efectivo' : '')) + ' · ' + fecha;
+                     escaparHtml(p['Cuenta destino'] || (esPendiente ? (esRetiro ? '⚠ sin cuenta de efectivo' : '⚠ sin cuenta de destino') : '')) + ' · ' + fecha;
       } else if (esPendiente) {
         lineaDatos = escaparHtml(p['Categoria'] || '⚠ sin categoría') + ' · ' + escaparHtml(p['Cuenta'] || '⚠ sin cuenta') + ' · ' + fecha;
       } else {
@@ -6406,6 +6595,7 @@
   function actualizarSelectsPendiente(cuentaPref, categoriaPref, destinoPref) {
     const tipo = document.getElementById('pendiente-campo-tipo').value;
     const esRetiro = tipo === 'retiro';
+    const conDestino = esRetiro || tipo === 'transferencia';
     const selCat = document.getElementById('pendiente-campo-categoria');
     const selCue = document.getElementById('pendiente-campo-cuenta');
     const selDes = document.getElementById('pendiente-campo-destino');
@@ -6413,10 +6603,11 @@
     const cueActual = cuentaPref !== undefined ? cuentaPref : selCue.value;
     const desActual = destinoPref !== undefined ? destinoPref : selDes.value;
 
-    // Un retiro no lleva categoria: es una transferencia de una cuenta al efectivo.
-    document.getElementById('pendiente-grupo-categoria').style.display = esRetiro ? 'none' : '';
-    document.getElementById('pendiente-grupo-destino').style.display = esRetiro ? '' : 'none';
-    document.getElementById('pendiente-label-cuenta').textContent = esRetiro ? 'Cuenta de origen' : 'Cuenta';
+    // Un retiro o una transferencia no llevan categoria: son dinero que cambia de cuenta.
+    document.getElementById('pendiente-grupo-categoria').style.display = conDestino ? 'none' : '';
+    document.getElementById('pendiente-grupo-destino').style.display = conDestino ? '' : 'none';
+    document.getElementById('pendiente-label-cuenta').textContent = conDestino ? 'Cuenta de origen' : 'Cuenta';
+    document.getElementById('pendiente-label-destino').textContent = esRetiro ? 'Cuenta de efectivo (destino)' : 'Cuenta de destino';
 
     selCat.innerHTML = '<option value="">(elige una categoría)</option>';
     categoriasCache.filter(cat => cat['Tipo (ingreso/gasto)'] === tipo).forEach(cat => {
@@ -6427,9 +6618,10 @@
     });
     if (catActual && Array.from(selCat.options).some(o => o.value === catActual)) selCat.value = catActual;
 
+    const TODAS = ['Ahorro', 'Debito', 'Efectivo', 'Tarjeta de credito', 'Inversion'];
     const tiposPermitidos = esRetiro
       ? ['Ahorro', 'Debito', 'Tarjeta de credito']
-      : (tipo === 'ingreso' ? ['Ahorro', 'Debito', 'Efectivo', 'Inversion'] : ['Ahorro', 'Debito', 'Efectivo', 'Tarjeta de credito']);
+      : (tipo === 'transferencia' ? TODAS : (tipo === 'ingreso' ? ['Ahorro', 'Debito', 'Efectivo', 'Inversion'] : ['Ahorro', 'Debito', 'Efectivo', 'Tarjeta de credito']));
     selCue.innerHTML = '<option value="">(elige una cuenta)</option>';
     cuentasCache.filter(esCuentaActiva).filter(cu => tiposPermitidos.includes(cu['Tipo'])).forEach(cu => {
       const o = document.createElement('option');
@@ -6439,8 +6631,8 @@
     });
     if (cueActual && Array.from(selCue.options).some(o => o.value === cueActual)) selCue.value = cueActual;
 
-    selDes.innerHTML = '<option value="">(elige la cuenta de efectivo)</option>';
-    cuentasCache.filter(esCuentaActiva).filter(cu => cu['Tipo'] === 'Efectivo').forEach(cu => {
+    selDes.innerHTML = '<option value="">' + (esRetiro ? '(elige la cuenta de efectivo)' : '(elige la cuenta de destino)') + '</option>';
+    cuentasCache.filter(esCuentaActiva).filter(cu => esRetiro ? cu['Tipo'] === 'Efectivo' : TODAS.includes(cu['Tipo'])).forEach(cu => {
       const o = document.createElement('option');
       o.value = cu['Nombre'];
       o.textContent = cu['Nombre'];
@@ -6700,13 +6892,13 @@
     };
 
     if (!(payload.monto > 0)) { mostrarMensaje('Ingresa un monto mayor que cero', 'error'); return false; }
-    if (payload.tipo === 'retiro') {
+    if (payload.tipo === 'retiro' || payload.tipo === 'transferencia') {
       if (aprobar && (!payload.cuenta || !payload.cuentaDestino)) {
-        mostrarMensaje('Para aprobar un retiro elige la cuenta de origen y la cuenta de efectivo', 'error');
+        mostrarMensaje(payload.tipo === 'retiro' ? 'Para aprobar un retiro elige la cuenta de origen y la cuenta de efectivo' : 'Para aprobar una transferencia elige la cuenta de origen y la de destino', 'error');
         return false;
       }
       if (payload.cuenta && payload.cuenta === payload.cuentaDestino) {
-        mostrarMensaje('La cuenta de origen y la de efectivo no pueden ser la misma', 'error');
+        mostrarMensaje('La cuenta de origen y la de destino no pueden ser la misma', 'error');
         return false;
       }
     } else if (aprobar && (!payload.categoria || !payload.cuenta)) {
@@ -6769,9 +6961,9 @@
       editarPendiente(id);
       return;
     }
-    if (p['Tipo'] === 'retiro') {
+    if (p['Tipo'] === 'retiro' || p['Tipo'] === 'transferencia') {
       if (!p['Cuenta'] || !p['Cuenta destino']) {
-        mostrarMensaje('Falta la cuenta de origen o la de efectivo — complétalas y aprueba desde el formulario', 'error');
+        mostrarMensaje(p['Tipo'] === 'retiro' ? 'Falta la cuenta de origen o la de efectivo — complétalas y aprueba desde el formulario' : 'Falta la cuenta de origen o la de destino — complétalas y aprueba desde el formulario', 'error');
         editarPendiente(id);
         return;
       }
@@ -6785,7 +6977,7 @@
     try {
       const resp = await llamarAPI('aprobarPendiente', { id: id });
       if (resp.ok) {
-        mostrarMensaje(p['Tipo'] === 'retiro' ? 'Retiro aprobado y registrado como transferencia a efectivo' : 'Movimiento aprobado y registrado', 'ok');
+        mostrarMensaje(p['Tipo'] === 'retiro' ? 'Retiro aprobado y registrado como transferencia a efectivo' : (p['Tipo'] === 'transferencia' ? 'Transferencia aprobada y registrada entre tus cuentas' : 'Movimiento aprobado y registrado'), 'ok');
         await cargarTransacciones();
         await cargarTransferencias();
         await cargarPendientes();
@@ -7079,7 +7271,9 @@
   document.addEventListener('visibilitychange', () => {
     const panel = document.getElementById('panel-notifpush');
     if (!document.hidden && panel && panel.classList.contains('activo')) actualizarPanelNotificaciones();
+    if (!document.hidden && tokenActual && intervaloSincronizacion) sincronizarDatos(); // al volver a la app: ponerse al dia
   });
+  window.addEventListener('online', () => { if (tokenActual && intervaloSincronizacion) sincronizarDatos(true); });
 
   // ---------- Preferencias de avisos: nivel de detalle y resumen semanal ----------
   const DIAS_SEMANA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -7163,9 +7357,439 @@
     }
   }
 
+  // =====================================================================
+  // Fase E — Presupuesto sugerido e indicadores.
+  // Todo el calculo es PURO (recibe datos y devuelve datos, no toca la pantalla): asi se puede probar a fondo.
+  // Reglas, explicables una por una:
+  //  - se promedian los ultimos 3 meses COMPLETOS (menos si hay menos historial); los meses sin gasto cuentan como 0;
+  //  - transferencias y retiros NO son gasto (viven aparte), por eso no inflan el promedio;
+  //  - techo = ingreso esperado - meta de ahorro; si el gasto habitual cabe, no se recorta nada;
+  //  - si no cabe, el recorte sale SOLO de las categorias "ajustables", en proporcion a lo que gastas en cada una,
+  //    sin pasar nunca del 50 % de lo ajustable. Las fijas y las esenciales no se tocan.
+  // =====================================================================
+  const PSE_MESES_BASE = 3;
+  const PSE_RECORTE_MAXIMO = 0.5;
+  const PSE_SIN_CATEGORIA = 'Sin categoría';
+  // Se clasifica por NOMBRE, no por regularidad: gastar lo mismo cada mes no convierte algo en obligacion
+  // ("Comida fuera" por RD$8,000 sigue siendo ajustable). Cualquier categoria se puede cambiar a mano.
+  const PSE_OBLIGACIONES = /(alquiler|renta|hipoteca|vivienda|prestamo|cuota|deuda|seguro|colegio|escuela|universidad|educaci|impuesto)/;
+  const PSE_ESENCIALES = /(supermercado|colmado|mercado|aliment|transporte|gasolina|combustible|salud|farmac|medic|\bluz\b|electric|\bagua\b|internet|telefon|celular|\bgas\b|servicio)/;
+
+  function pseNormalizar(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function pseClaveMes(d) { return d.getFullYear() * 12 + d.getMonth(); }
+  function pseDiasDelMes(d) { return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
+  function psePaso(x) { return x >= 1000 ? 100 : 10; }
+  function pseRedondear(x, paso) { return Math.round(x / paso) * paso; }
+  function pseRD(n) { return 'RD$' + Math.round(n).toLocaleString('es-DO'); }
+
+  // Agrupa los movimientos por mes: gasto por categoria, totales de gasto e ingreso, y gastos por comercio.
+  function pseAgrupar(transacciones) {
+    const g = { gasto: {}, gastoTotal: {}, ingresoTotal: {}, primera: null, comercios: {} };
+    (transacciones || []).forEach(t => {
+      const f = t['Fecha'] ? new Date(t['Fecha']) : null;
+      const monto = parseFloat(t['Monto']);
+      if (!f || isNaN(f) || !(monto > 0)) return;
+      const k = pseClaveMes(f);
+      if (g.primera === null || k < g.primera) g.primera = k;
+      const tipo = t['Tipo (ingreso/gasto)'];
+      if (tipo === 'ingreso') { g.ingresoTotal[k] = (g.ingresoTotal[k] || 0) + monto; return; }
+      if (tipo !== 'gasto') return;
+      const cat = t['Categoria'] ? String(t['Categoria']) : PSE_SIN_CATEGORIA;
+      const porMes = g.gasto[cat] || (g.gasto[cat] = {});
+      porMes[k] = (porMes[k] || 0) + monto;
+      g.gastoTotal[k] = (g.gastoTotal[k] || 0) + monto;
+      const com = pseNormalizar(t['Comercio']);
+      if (com) {
+        const c = g.comercios[com] || (g.comercios[com] = { nombre: String(t['Comercio']).trim(), meses: {} });
+        (c.meses[k] = c.meses[k] || []).push(monto);
+      }
+    });
+    return g;
+  }
+
+  // fija: obligacion (alquiler, prestamo, seguro, colegio...) | esencial: necesaria pero variable (supermercado,
+  // transporte, salud...) | ajustable: el resto. Ni las fijas ni las esenciales se recortan.
+  function pseClasificar(nombre, config) {
+    const manual = config && config.clases ? config.clases[nombre] : null;
+    if (manual === 'fija' || manual === 'esencial' || manual === 'ajustable') return { clase: manual, origen: 'manual' };
+    if (nombre === PSE_SIN_CATEGORIA) return { clase: 'fija', origen: 'auto' }; // no se puede presupuestar ni recortar
+    const n = pseNormalizar(nombre);
+    if (PSE_OBLIGACIONES.test(n)) return { clase: 'fija', origen: 'auto' };
+    if (PSE_ESENCIALES.test(n)) return { clase: 'esencial', origen: 'auto' };
+    return { clase: 'ajustable', origen: 'auto' };
+  }
+
+  // e: { hoy, transacciones, categorias, config, presupuestosMes }
+  function calcularPresupuestoSugerido(e) {
+    const hoy = e.hoy, config = e.config || {};
+    const claveHoy = pseClaveMes(hoy), diasMes = pseDiasDelMes(hoy), dia = hoy.getDate();
+    const g = pseAgrupar(e.transacciones);
+    const N = g.primera === null ? 0 : Math.max(0, Math.min(PSE_MESES_BASE, claveHoy - g.primera));
+    const claves = [];
+    for (let i = N; i >= 1; i--) claves.push(claveHoy - i);
+
+    const metaTipo = config.metaTipo === 'monto' ? 'monto' : 'porcentaje';
+    const metaValorNum = parseFloat(config.metaValor);
+    const metaValor = isFinite(metaValorNum) && metaValorNum >= 0 ? metaValorNum : 10;
+
+    let ingreso = null, ingresoFuente = null;
+    if (parseFloat(config.ingresoManual) > 0) { ingreso = parseFloat(config.ingresoManual); ingresoFuente = 'manual'; }
+    else if (N > 0) {
+      const suma = claves.reduce((a, k) => a + (g.ingresoTotal[k] || 0), 0);
+      if (suma > 0) { ingreso = suma / N; ingresoFuente = 'promedio'; }
+    }
+    if (ingreso === null && (g.ingresoTotal[claveHoy] || 0) > 0) { ingreso = g.ingresoTotal[claveHoy]; ingresoFuente = 'mes-actual'; }
+
+    const hayGasto = Object.keys(g.gasto).length > 0;
+    const modo = N > 0 ? 'normal' : ((hayGasto && dia >= 7) ? 'aprendizaje' : 'sin-datos');
+
+    const nombres = new Set(Object.keys(g.gasto));
+    (e.categorias || []).forEach(c => { if (c['Tipo (ingreso/gasto)'] === 'gasto') nombres.add(String(c['Nombre'])); });
+    (e.presupuestosMes || []).forEach(p => nombres.add(String(p['Categoria'])));
+
+    const filas = [];
+    nombres.forEach(nombre => {
+      const porMes = g.gasto[nombre] || {};
+      const serie = claves.map(k => porMes[k] || 0);
+      const gastadoMes = porMes[claveHoy] || 0;
+      let promedio = 0;
+      if (modo === 'normal') promedio = serie.reduce((a, b) => a + b, 0) / N;
+      else if (modo === 'aprendizaje') promedio = gastadoMes / dia * diasMes;
+      const cls = pseClasificar(nombre, config);
+      const existente = (e.presupuestosMes || []).find(p => String(p['Categoria']) === nombre);
+      if (promedio <= 0 && gastadoMes <= 0 && !existente) return;
+      filas.push({ categoria: nombre, clase: cls.clase, origenClase: cls.origen, serie: serie, promedio: promedio, gastadoMes: gastadoMes,
+        presupuestoActual: existente ? (parseFloat(existente['Monto limite']) || 0) : null, sugerido: 0, recorte: 0, aplicable: nombre !== PSE_SIN_CATEGORIA });
+    });
+    filas.sort((a, b) => b.promedio - a.promedio);
+
+    const base = filas.reduce((a, f) => a + f.promedio, 0);
+    let meta = null, techo = null;
+    if (ingreso !== null) {
+      meta = metaTipo === 'monto' ? metaValor : ingreso * metaValor / 100;
+      techo = Math.max(0, ingreso - meta);
+    }
+
+    let factor = 0, alcanza = true, faltante = 0, recortado = 0;
+    if (techo !== null && base > techo) {
+      const ajustables = filas.filter(f => f.clase === 'ajustable' && f.promedio > 0);
+      const totalAj = ajustables.reduce((a, f) => a + f.promedio, 0);
+      const necesario = base - techo;
+      if (totalAj > 0) factor = Math.min(PSE_RECORTE_MAXIMO, necesario / totalAj);
+      recortado = totalAj * factor;
+      faltante = Math.max(0, necesario - recortado);
+      alcanza = faltante < 1;
+    }
+    const recorta = f => factor > 0 && f.clase === 'ajustable' && f.promedio > 0;
+    filas.forEach(f => {
+      const paso = psePaso(f.promedio);
+      f.sugerido = recorta(f) ? Math.floor(f.promedio * (1 - factor) / paso) * paso : pseRedondear(f.promedio, paso);
+    });
+    // Tras redondear, nunca debe pasarse del techo: lo que sobre se quita de la categoria ajustable mas grande.
+    if (techo !== null && alcanza && factor > 0) {
+      let exceso = filas.reduce((a, f) => a + f.sugerido, 0) - techo;
+      if (exceso > 0) {
+        const mayor = filas.filter(recorta).sort((a, b) => b.sugerido - a.sugerido)[0];
+        if (mayor) mayor.sugerido = Math.max(0, mayor.sugerido - Math.ceil(exceso / 10) * 10);
+      }
+    }
+    filas.forEach(f => { f.recorte = Math.max(0, pseRedondear(f.promedio, psePaso(f.promedio)) - f.sugerido); });
+
+    const totalSugerido = filas.reduce((a, f) => a + f.sugerido, 0);
+    return { modo: modo, mesesBase: N, periodo: { anio: hoy.getFullYear(), mes: hoy.getMonth() + 1, dia: dia, diasMes: diasMes },
+      ingreso: ingreso, ingresoFuente: ingresoFuente, metaTipo: metaTipo, metaValor: metaValor, meta: meta, techo: techo,
+      base: base, totalSugerido: totalSugerido, filas: filas, alcanza: alcanza, faltante: faltante, factorRecorte: factor, recortado: recortado };
+  }
+
+  function pseMediaDesv(valores) {
+    const media = valores.reduce((a, b) => a + b, 0) / valores.length;
+    const desv = Math.sqrt(valores.reduce((a, b) => a + (b - media) * (b - media), 0) / valores.length);
+    return { media: media, cv: media > 0 ? desv / media : 0 };
+  }
+
+  // e: lo mismo que calcularPresupuestoSugerido, mas { transferencias, saldoLiquido, efectivoNombres }
+  function calcularIndicadoresPresupuesto(e, sug) {
+    const hoy = e.hoy, claveHoy = pseClaveMes(hoy), dia = hoy.getDate(), diasMes = pseDiasDelMes(hoy);
+    const g = pseAgrupar(e.transacciones);
+    const ing = g.ingresoTotal[claveHoy] || 0, gas = g.gastoTotal[claveHoy] || 0;
+    const out = {};
+
+    out.tasaAhorroMes = { ingresos: ing, gastos: gas, tasa: ing > 0 ? (ing - gas) / ing : null };
+    out.tasaHabitual = (sug.modo === 'normal' && sug.ingreso > 0) ? (sug.ingreso - sug.base) / sug.ingreso : null;
+
+    const presMes = (e.presupuestosMes || []).reduce((a, p) => a + (parseFloat(p['Monto limite']) || 0), 0);
+    const techoRef = presMes > 0 ? presMes : (sug.techo !== null && sug.techo > 0 ? sug.techo : null);
+    if (techoRef && dia >= 3) {
+      const esperado = techoRef * dia / diasMes, proyeccion = gas / dia * diasMes, razon = proyeccion / techoRef;
+      out.ritmo = { gastado: gas, esperado: esperado, proyeccion: proyeccion, techoRef: techoRef, pct: razon,
+        estado: razon > 1.05 ? 'excedido' : (razon < 0.85 ? 'holgado' : 'al-dia'), origen: presMes > 0 ? 'presupuestos' : 'techo-sugerido' };
+    } else out.ritmo = null;
+
+    const suma = clase => sug.filas.filter(f => f.clase === clase).reduce((a, f) => a + f.promedio, 0);
+    const fijo = suma('fija') + suma('esencial'), variable = suma('ajustable');
+    out.fijoVariable = { fijo: fijo, variable: variable, pctFijo: (fijo + variable) > 0 ? fijo / (fijo + variable) : null };
+
+    out.subidas = [];
+    if (sug.modo === 'normal' && sug.mesesBase >= 2 && dia >= 10) {
+      sug.filas.forEach(f => {
+        const esperado = f.promedio * dia / diasMes, exceso = f.gastadoMes - esperado;
+        if (f.promedio >= 500 && esperado > 0 && f.gastadoMes / esperado >= 1.25 && exceso >= 500) out.subidas.push({ categoria: f.categoria, gastado: f.gastadoMes, esperado: esperado, exceso: exceso, pct: f.gastadoMes / esperado - 1 });
+      });
+      out.subidas.sort((a, b) => b.exceso - a.exceso);
+      out.subidas = out.subidas.slice(0, 3);
+    }
+
+    // Pagos que se repiten: un solo cargo por mes, de monto casi igual, en 2 o mas meses.
+    const claves = [];
+    for (let i = Math.min(PSE_MESES_BASE, g.primera === null ? 0 : claveHoy - g.primera); i >= 0; i--) claves.push(claveHoy - i);
+    const recurrentes = [];
+    Object.keys(g.comercios).forEach(k => {
+      const c = g.comercios[k], meses = claves.filter(m => c.meses[m]);
+      if (meses.length < 2 || !meses.every(m => c.meses[m].length === 1)) return;
+      const montos = meses.map(m => c.meses[m][0]), md = pseMediaDesv(montos);
+      if (md.cv <= 0.15) recurrentes.push({ nombre: c.nombre, monto: md.media, meses: meses.length });
+    });
+    recurrentes.sort((a, b) => b.monto - a.monto);
+    out.recurrentes = { lista: recurrentes.slice(0, 6), total: recurrentes.reduce((a, r) => a + r.monto, 0), cantidad: recurrentes.length };
+
+    out.cobertura = { liquido: e.saldoLiquido || 0, meses: (sug.modo === 'normal' && sug.base > 0) ? Math.max(0, (e.saldoLiquido || 0) / sug.base) : null };
+
+    out.efectivo = null;
+    const nombresEf = e.efectivoNombres || [];
+    if (nombresEf.length) {
+      const delMes = f => { const d = f ? new Date(f) : null; return d && !isNaN(d) && pseClaveMes(d) === claveHoy; };
+      let entrante = 0, saliente = 0, gastado = 0;
+      (e.transferencias || []).forEach(t => {
+        if (!delMes(t['Fecha'])) return;
+        const m = parseFloat(t['Monto']) || 0;
+        if (nombresEf.includes(t['Cuenta destino'])) entrante += m;
+        if (nombresEf.includes(t['Cuenta origen'])) saliente += m;
+      });
+      (e.transacciones || []).forEach(t => { if (t['Tipo (ingreso/gasto)'] === 'gasto' && nombresEf.includes(t['Cuenta']) && delMes(t['Fecha'])) gastado += parseFloat(t['Monto']) || 0; });
+      if (entrante > 0) out.efectivo = { entrante: entrante, gastado: gastado, sinExplicar: Math.max(0, entrante - saliente - gastado) };
+    }
+
+    const sinCat = sug.filas.find(f => f.categoria === PSE_SIN_CATEGORIA);
+    out.sinCategoria = sinCat ? { monto: sinCat.gastadoMes, pctDelGasto: gas > 0 ? sinCat.gastadoMes / gas : 0 } : { monto: 0, pctDelGasto: 0 };
+    out.superados = (e.presupuestosMes || []).filter(p => { const lim = parseFloat(p['Monto limite']) || 0; const f = sug.filas.find(x => x.categoria === p['Categoria']); return lim > 0 && f && f.gastadoMes >= lim; }).map(p => p['Categoria']);
+    return out;
+  }
+
+  // Sugerencias de ahorro: reglas con los numeros a la vista (nada de consejos genericos). Maximo 5, las mas utiles primero.
+  function generarSugerenciasAhorro(sug, ind) {
+    const s = [];
+    if (sug.modo === 'sin-datos') return s;
+    if (!sug.alcanza) s.push({ tipo: 'meta', texto: 'Aun recortando la mitad de lo ajustable faltan ' + pseRD(sug.faltante) + ' para tu meta de ahorro. Baja la meta o revisa los gastos fijos.' });
+    else if (sug.recortado > 0) s.push({ tipo: 'meta', texto: 'Para ahorrar ' + pseRD(sug.meta) + ' este mes hay que recortar ' + pseRD(sug.recortado) + ' de lo ajustable (un ' + Math.round(sug.factorRecorte * 100) + ' % en cada categoria).' });
+    ind.subidas.slice(0, 2).forEach(x => s.push({ tipo: 'subida', categoria: x.categoria, texto: '"' + x.categoria + '" va ' + Math.round(x.pct * 100) + ' % por encima de su promedio (' + pseRD(x.exceso) + ' de mas en lo que va del mes).' }));
+    if (ind.efectivo && ind.efectivo.sinExplicar >= 1000) s.push({ tipo: 'efectivo', texto: 'Pasaste ' + pseRD(ind.efectivo.entrante) + ' a efectivo y solo hay ' + pseRD(ind.efectivo.gastado) + ' en gastos de efectivo registrados: ' + pseRD(ind.efectivo.sinExplicar) + ' sin explicar.' });
+    if (ind.recurrentes.total >= 500) s.push({ tipo: 'recurrentes', texto: 'Tienes ' + ind.recurrentes.cantidad + ' pagos que se repiten cada mes y suman ' + pseRD(ind.recurrentes.total) + ' (' + ind.recurrentes.lista.slice(0, 3).map(r => r.nombre).join(', ') + '). Vale la pena revisar cuales sigues usando.' });
+    if (ind.sinCategoria.monto >= 500 && ind.sinCategoria.pctDelGasto >= 0.05) s.push({ tipo: 'sin-categoria', texto: pseRD(ind.sinCategoria.monto) + ' de este mes no tiene categoria: ponsela para que el presupuesto sea mas preciso.' });
+    if (ind.superados.length) s.push({ tipo: 'superados', texto: ind.superados.length === 1 ? 'Ya superaste el presupuesto de "' + ind.superados[0] + '".' : 'Ya superaste el presupuesto de ' + ind.superados.length + ' categorias.' });
+    return s.slice(0, 5);
+  }
+
+  // ---------- Fase E: pantalla del presupuesto sugerido ----------
+  let configPresupuesto = { metaTipo: 'porcentaje', metaValor: 10, ingresoManual: 0, clases: {} };
+  let pseUltimo = null;            // ultima sugerencia dibujada (es la que se aplica)
+  let pseClasesEnPantalla = [];    // categorias del panel "Ajustar", en el orden de sus selectores
+
+  async function cargarConfigPresupuesto() {
+    const resp = await llamarAPI('getConfigPresupuesto');
+    if (resp.ok && resp.datos) {
+      configPresupuesto = resp.datos;
+      renderizarPresupuestoSugerido();
+    }
+  }
+
+  function entradaPresupuestoSugerido() {
+    const hoy = new Date(), mes = hoy.getMonth() + 1, anio = hoy.getFullYear();
+    const activas = cuentasCache.filter(esCuentaActiva);
+    const saldoLiquido = activas.filter(c => ['Ahorro', 'Debito', 'Efectivo'].includes(c['Tipo']))
+      .reduce((a, c) => a + (calcularSaldoCuenta(c['Nombre']) || 0), 0);
+    return {
+      hoy: hoy, transacciones: transaccionesCache, transferencias: transferenciasCache, categorias: categoriasCache, config: configPresupuesto,
+      presupuestosMes: presupuestosCache.filter(p => parseInt(p['Mes']) === mes && parseInt(p['Anio']) === anio),
+      saldoLiquido: saldoLiquido, efectivoNombres: activas.filter(c => c['Tipo'] === 'Efectivo').map(c => c['Nombre'])
+    };
+  }
+
+  function pseTarjeta(titulo, valor, detalle) {
+    return `<div style="background:var(--fondo); border:1px solid var(--borde); border-radius:10px; padding:10px 12px;">
+      <div class="detalle" style="margin:0;">${escaparHtml(titulo)}</div>
+      <div class="cifra" style="font-size:1.05rem; font-weight:600;">${valor}</div>
+      ${detalle ? `<div class="detalle" style="margin:0;">${detalle}</div>` : ''}</div>`;
+  }
+
+  function pseAviso(texto, tono) {
+    const color = tono === 'alerta' ? 'var(--coral)' : 'var(--texto-secundario)';
+    return `<p class="detalle" style="margin:0 0 0.7rem; color:${color}; white-space:normal;">${escaparHtml(texto)}</p>`;
+  }
+
+  function renderizarPresupuestoSugerido() {
+    const cont = document.getElementById('pse-contenido');
+    if (!cont) return;
+    const e = entradaPresupuestoSugerido();
+    const sug = calcularPresupuestoSugerido(e);
+    pseUltimo = sug;
+    const mesTxt = NOMBRES_MESES[sug.periodo.mes] + ' ' + sug.periodo.anio;
+
+    if (sug.modo === 'sin-datos') {
+      cont.innerHTML = '<p class="vacio" style="text-align:left;">Aún no hay suficientes movimientos para sugerir un presupuesto. Registra tus gastos durante unas semanas y vuelve: la propuesta se calcula con tus últimos meses.</p>';
+      return;
+    }
+    const ind = calcularIndicadoresPresupuesto(e, sug);
+    const tips = generarSugerenciasAhorro(sug, ind);
+    let h = '';
+
+    if (sug.modo === 'aprendizaje') h += pseAviso('Todavía no hay un mes completo en tu historial: esta propuesta usa lo que llevas gastado este mes, proyectado al cierre. Mejora cuando tengas al menos un mes cerrado.');
+    else if (sug.mesesBase === 1) h += pseAviso('Solo hay 1 mes completo de historial: la propuesta mejora con 2 o 3 meses.');
+    if (sug.ingreso === null) h += pseAviso('No pude estimar tu ingreso mensual. Escríbelo en "Ajustar" para calcular el techo de gasto.', 'alerta');
+    else if (sug.ingresoFuente === 'mes-actual') h += pseAviso('Tu ingreso esperado es lo que has recibido este mes; con más meses de historial se calcula solo el promedio.');
+
+    h += '<div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:0.8rem;">';
+    h += pseTarjeta('Ingreso esperado', sug.ingreso !== null ? pseRD(sug.ingreso) : '—', sug.ingresoFuente === 'manual' ? 'escrito por ti' : (sug.ingresoFuente === 'promedio' ? 'promedio de ' + sug.mesesBase + (sug.mesesBase === 1 ? ' mes' : ' meses') : ''));
+    h += pseTarjeta('Meta de ahorro', sug.meta !== null ? pseRD(sug.meta) : '—', sug.meta !== null ? (sug.metaTipo === 'porcentaje' ? sug.metaValor + ' % del ingreso' : 'monto fijo') : '');
+    h += '</div>';
+    if (sug.techo !== null) {
+      h += `<div style="background:var(--teal-claro); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; align-items:baseline; margin-bottom:0.9rem;">
+        <span class="detalle" style="margin:0; color:var(--teal-oscuro);">Techo de gasto de ${escaparHtml(mesTxt)}</span><span class="cifra" style="font-size:1.1rem; font-weight:600; color:var(--teal-oscuro);">${pseRD(sug.techo)}</span></div>`;
+    }
+    if (sug.techo !== null && sug.recortado <= 0 && sug.alcanza) {
+      h += pseAviso('Tu gasto habitual ya cabe en el techo: no hace falta recortar nada. Te sobrarían ' + pseRD(sug.techo - sug.base) + ' por encima de tu meta.');
+    }
+    if (!sug.alcanza) h += pseAviso('Aun recortando la mitad de lo ajustable faltan ' + pseRD(sug.faltante) + ' para llegar a tu meta. Baja la meta en "Ajustar" o revisa tus gastos fijos.', 'alerta');
+
+    // Tabla por categoria
+    h += `<div style="display:grid; grid-template-columns:minmax(0,1fr) 68px 78px; gap:4px 8px; font-size:0.78rem; color:var(--texto-secundario); padding-bottom:6px; border-bottom:1px solid var(--borde);"><span>Categoría</span><span style="text-align:right;">Promedio</span><span style="text-align:right;">Sugerido</span></div>`;
+    h += '<div style="display:grid; grid-template-columns:minmax(0,1fr) 68px 78px; gap:2px 8px; align-items:center; font-size:0.88rem;">';
+    sug.filas.forEach(f => {
+      const sub = f.clase + (f.recorte > 0 ? ' · −' + Math.round(f.recorte).toLocaleString('es-DO') : '') + (f.aplicable ? '' : ' · sin categoría');
+      const extra = (f.gastadoMes > 0 ? 'este mes ' + Math.round(f.gastadoMes).toLocaleString('es-DO') : '') + (f.presupuestoActual !== null ? (f.gastadoMes > 0 ? ' · ' : '') + 'hoy ' + Math.round(f.presupuestoActual).toLocaleString('es-DO') : '');
+      h += `<div style="padding:7px 0;">${escaparHtml(f.categoria)}<div class="detalle" style="margin:0; ${f.recorte > 0 ? 'color:var(--teal);' : ''}">${escaparHtml(sub)}</div>${extra ? `<div class="detalle" style="margin:0; font-size:0.72rem;">${escaparHtml(extra)}</div>` : ''}</div>
+        <div class="cifra" style="text-align:right;">${Math.round(f.promedio).toLocaleString('es-DO')}</div>
+        <div class="cifra" style="text-align:right; font-weight:${f.recorte > 0 ? 600 : 400};">${f.aplicable ? Math.round(f.sugerido).toLocaleString('es-DO') : '—'}</div>`;
+    });
+    h += '</div>';
+    h += `<div style="display:grid; grid-template-columns:minmax(0,1fr) 68px 78px; gap:2px 8px; font-weight:600; font-size:0.88rem; border-top:1px solid var(--borde); padding-top:8px; margin-top:4px;"><span>Total</span><span class="cifra" style="text-align:right;">${Math.round(sug.base).toLocaleString('es-DO')}</span><span class="cifra" style="text-align:right;">${Math.round(sug.totalSugerido).toLocaleString('es-DO')}</span></div>`;
+
+    // Indicadores
+    h += '<h4 style="margin:1.1rem 0 0.5rem; font-size:0.9rem;">Indicadores</h4><div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px;">';
+    const ta = ind.tasaAhorroMes;
+    h += pseTarjeta('Ahorro de este mes', ta.tasa !== null ? (Math.round(ta.tasa * 1000) / 10) + ' %' : '—', ind.tasaHabitual !== null ? 'habitual: ' + (Math.round(ind.tasaHabitual * 1000) / 10) + ' %' : (ta.tasa === null ? 'aún sin ingresos este mes' : ''));
+    if (ind.ritmo) {
+      const txt = { 'al-dia': 'Al día', 'holgado': 'Vas holgado', 'excedido': 'Vas adelantado' }[ind.ritmo.estado];
+      h += pseTarjeta('Ritmo del mes', escaparHtml(txt), 'cerrarías en ' + pseRD(ind.ritmo.proyeccion) + ' de ' + pseRD(ind.ritmo.techoRef));
+    } else h += pseTarjeta('Ritmo del mes', '—', 'disponible desde el día 3');
+    h += pseTarjeta('Gasto fijo y esencial', ind.fijoVariable.pctFijo !== null ? Math.round(ind.fijoVariable.pctFijo * 100) + ' %' : '—', 'del gasto habitual');
+    h += pseTarjeta('Cobertura', ind.cobertura.meses !== null ? (Math.round(ind.cobertura.meses * 10) / 10) + ' meses' : '—', 'dinero líquido ' + pseRD(ind.cobertura.liquido));
+    h += '</div>';
+
+    if (ind.subidas.length) {
+      h += '<h4 style="margin:1rem 0 0.4rem; font-size:0.9rem;">Suben más que su promedio</h4>';
+      ind.subidas.forEach(x => { h += `<div class="detalle" style="margin:0 0 4px; white-space:normal;">${escaparHtml(x.categoria)}: +${Math.round(x.pct * 100)} % (${pseRD(x.exceso)} de más)</div>`; });
+    }
+    if (ind.recurrentes.lista.length) {
+      h += '<h4 style="margin:1rem 0 0.4rem; font-size:0.9rem;">Pagos que se repiten cada mes</h4>';
+      ind.recurrentes.lista.forEach(r => { h += `<div class="detalle" style="margin:0 0 4px; white-space:normal;">${escaparHtml(r.nombre)} · ${pseRD(r.monto)}</div>`; });
+      h += `<div class="detalle" style="margin:0 0 4px;"><strong>Suman ${pseRD(ind.recurrentes.total)} al mes</strong></div>`;
+    }
+    if (ind.efectivo && ind.efectivo.sinExplicar > 0) {
+      h += '<h4 style="margin:1rem 0 0.4rem; font-size:0.9rem;">Efectivo sin explicar</h4>';
+      h += `<div class="detalle" style="margin:0 0 4px; white-space:normal;">Este mes pasaste ${pseRD(ind.efectivo.entrante)} a efectivo y registraste ${pseRD(ind.efectivo.gastado)} en gastos de efectivo: ${pseRD(ind.efectivo.sinExplicar)} sin explicar.</div>`;
+    }
+    if (tips.length) {
+      h += '<h4 style="margin:1rem 0 0.4rem; font-size:0.9rem;">Sugerencias</h4><ul style="padding-left:1.1rem; margin:0 0 0.8rem;">';
+      tips.forEach(t => { h += `<li class="detalle" style="margin:0 0 6px; white-space:normal;">${escaparHtml(t.texto)}</li>`; });
+      h += '</ul>';
+    }
+
+    const aplicables = sug.filas.filter(f => f.aplicable && f.sugerido > 0).length;
+    h += `<button type="button" class="guardar" style="width:100%; margin-top:0.6rem;" onclick="aplicarPresupuestoSugeridoUI()" ${aplicables ? '' : 'disabled'}>Aplicar a ${escaparHtml(mesTxt)}</button>
+      <p class="detalle" style="margin:0.4rem 0 0; white-space:normal;">Crea o reemplaza el límite de cada categoría para este mes. Después puedes editarlos uno por uno en la lista de arriba.</p>`;
+    cont.innerHTML = h;
+  }
+
+  function pseAbrirConfig() {
+    document.getElementById('pse-meta-tipo').value = configPresupuesto.metaTipo;
+    document.getElementById('pse-meta-valor').value = configPresupuesto.metaValor;
+    document.getElementById('pse-ingreso-manual').value = configPresupuesto.ingresoManual > 0 ? configPresupuesto.ingresoManual : '';
+    const nombres = categoriasCache.filter(c => c['Tipo (ingreso/gasto)'] === 'gasto').map(c => String(c['Nombre'])).sort((a, b) => a.localeCompare(b, 'es'));
+    pseClasesEnPantalla = nombres;
+    const efectiva = n => pseClasificar(n, { clases: {} }).clase;
+    document.getElementById('pse-clases').innerHTML = nombres.map((n, i) => {
+      const actual = configPresupuesto.clases && configPresupuesto.clases[n] ? configPresupuesto.clases[n] : 'auto';
+      const op = (v, t) => `<option value="${v}"${actual === v ? ' selected' : ''}>${t}</option>`;
+      return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0;"><span class="detalle" style="margin:0; flex:1;">${escaparHtml(n)}</span>
+        <select id="pse-clase-${i}" style="width:150px;">${op('auto', 'Automática (' + efectiva(n) + ')')}${op('fija', 'Fija')}${op('esencial', 'Esencial')}${op('ajustable', 'Ajustable')}</select></div>`;
+    }).join('') || '<p class="detalle">Aún no tienes categorías de gasto.</p>';
+    document.getElementById('pse-config').style.display = 'block';
+  }
+
+  function pseCerrarConfig() {
+    document.getElementById('pse-config').style.display = 'none';
+  }
+
+  async function pseGuardarConfig() {
+    const tipo = document.getElementById('pse-meta-tipo').value === 'monto' ? 'monto' : 'porcentaje';
+    const valor = parseFloat(document.getElementById('pse-meta-valor').value);
+    const ingreso = parseFloat(document.getElementById('pse-ingreso-manual').value) || 0;
+    if (isNaN(valor) || valor < 0) { mostrarMensaje('Escribe una meta de ahorro válida (0 o más)', 'error'); return; }
+    if (tipo === 'porcentaje' && valor > 80) { mostrarMensaje('La meta no puede pasar del 80 % del ingreso', 'error'); return; }
+    if (ingreso < 0) { mostrarMensaje('El ingreso no puede ser negativo', 'error'); return; }
+    const clases = {};
+    pseClasesEnPantalla.forEach((nombre, i) => {
+      const sel = document.getElementById('pse-clase-' + i);
+      if (sel && sel.value && sel.value !== 'auto') clases[nombre] = sel.value;
+    });
+    try {
+      const resp = await llamarAPI('setConfigPresupuesto', { metaTipo: tipo, metaValor: valor, ingresoManual: ingreso, clases: clases });
+      if (resp.ok) {
+        configPresupuesto = resp.datos;
+        pseCerrarConfig();
+        renderizarPresupuestoSugerido();
+        mostrarMensaje('Configuración guardada', 'ok');
+      } else {
+        mostrarMensaje('No se pudo guardar: ' + resp.error, 'error');
+      }
+    } catch (err) {
+      mostrarMensaje('No se pudo guardar: ' + err.message, 'error');
+    }
+  }
+
+  async function aplicarPresupuestoSugeridoUI() {
+    const sug = pseUltimo;
+    if (!sug) return;
+    const items = sug.filas.filter(f => f.aplicable && f.sugerido > 0).map(f => ({ categoria: f.categoria, monto: f.sugerido }));
+    if (!items.length) { mostrarMensaje('No hay nada que aplicar todavía', 'error'); return; }
+    const mes = sug.periodo.mes, anio = sug.periodo.anio;
+    const existentes = items.filter(i => presupuestosCache.some(p => String(p['Categoria']) === i.categoria && parseInt(p['Mes']) === mes && parseInt(p['Anio']) === anio)).length;
+    const aviso = 'Se aplicarán ' + items.length + ' presupuestos para ' + NOMBRES_MESES[mes] + ' ' + anio +
+      (existentes ? ' (' + existentes + ' ya existen y se reemplazan)' : '') + '. ¿Continuar?';
+    if (!confirm(aviso)) return;
+    try {
+      const resp = await llamarAPI('aplicarPresupuestosSugeridos', { mes: mes, anio: anio, items: items });
+      if (resp.ok) {
+        const r = resp.datos;
+        mostrarMensaje('Presupuesto aplicado: ' + r.creados + ' nuevos, ' + r.actualizados + ' actualizados' + (r.omitidos.length ? ', ' + r.omitidos.length + ' omitidos' : ''), 'ok');
+        await cargarPresupuestos();
+      } else {
+        mostrarMensaje('No se pudo aplicar: ' + resp.error, 'error');
+      }
+    } catch (err) {
+      mostrarMensaje('No se pudo aplicar: ' + err.message, 'error');
+    }
+  }
+
   function cerrarSesion() {
     tokenActual = null;
     horaInicioSesion = null;
+    precarga = null;
+    versionDatos = null;
+    versionPrecarga = null;
+    ultimaCargaCompleta = 0;
+    sincronizando = false;
+    fallosSeguidos = 0;
     idsNotificadosLocalmente = new Set();
     primeraCargaNotificaciones = true;
     if (intervaloSincronizacion) {
