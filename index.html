@@ -1857,7 +1857,7 @@
 
   // Solo tu actualizas este numero (version semantica); la fecha ya no se escribe a mano,
   // se calcula sola con document.lastModified (la fecha real con la que GitHub sirvio el archivo).
-  const VERSION_APP = "32.0";
+  const VERSION_APP = "32.1";
 
   const fechaModificacion = new Date(document.lastModified);
   const fechaFormateada = fechaModificacion.toLocaleString('es-DO', {
@@ -2484,7 +2484,13 @@
     renderizarCuentas();
   }
 
-  function esCuentaActiva(c) {
+  // La hoja puede devolver "0029" como el numero 29: se completa a 4 cifras para no perder los ceros.
+function completarDigitos(valor) {
+  const t = String(valor == null ? '' : valor).trim();
+  return /^\d{1,3}$/.test(t) ? ('0000' + t).slice(-4) : t;
+}
+
+function esCuentaActiva(c) {
     return c['Activo'] === 'Si' || c['Activo'] === true || c['Activo'] === 'Sí' || !c['Activo'];
   }
 
@@ -2585,7 +2591,7 @@
     const activa = esCuentaActiva(cuenta);
 
     let detalleExtra = cuenta['Tipo'] + (cuenta['Institucion'] ? ' · ' + cuenta['Institucion'] : '');
-    const digitosTarjeta = String(cuenta['Ultimos digitos'] || '').match(/\d{4}/g);
+    const digitosTarjeta = completarDigitos(cuenta['Ultimos digitos']).match(/\d{4}/g);
     if (digitosTarjeta) detalleExtra += ' · ••' + digitosTarjeta.join(', ••');
     let badgeCuenta = '';
     let consumoLimite = null;
@@ -2833,7 +2839,7 @@
     document.getElementById('cuenta-campo-tipo').value = cuenta['Tipo'];
     document.getElementById('cuenta-campo-nombre').value = cuenta['Nombre'];
     document.getElementById('cuenta-campo-institucion').value = cuenta['Institucion'] || '';
-    document.getElementById('cuenta-campo-digitos').value = cuenta['Ultimos digitos'] || '';
+    document.getElementById('cuenta-campo-digitos').value = completarDigitos(cuenta['Ultimos digitos']);
     document.getElementById('cuenta-campo-saldo').value = cuenta['Saldo inicial'] || 0;
     document.getElementById('cuenta-campo-saldo').disabled = true;
     document.getElementById('cuenta-nota-saldo').style.display = 'block';
