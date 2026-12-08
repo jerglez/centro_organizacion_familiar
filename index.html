@@ -1857,7 +1857,7 @@
 
   // Solo tu actualizas este numero (version semantica); la fecha ya no se escribe a mano,
   // se calcula sola con document.lastModified (la fecha real con la que GitHub sirvio el archivo).
-  const VERSION_APP = "32.1";
+  const VERSION_APP = "32.2";
 
   const fechaModificacion = new Date(document.lastModified);
   const fechaFormateada = fechaModificacion.toLocaleString('es-DO', {
@@ -1991,6 +1991,7 @@
 
       if (intervaloSincronizacion) clearInterval(intervaloSincronizacion);
       intervaloSincronizacion = setInterval(sincronizarDatos, INTERVALO_SYNC_MS);
+      iniciarControlInactividad();
       sincronizarDispositivoPushSilencioso(); // sin esperar: no retrasa nada de lo que ves
     } catch (err) {
       mostrarErrorLogin('No se pudo conectar con la API: ' + err.message);
@@ -7277,6 +7278,7 @@ function esCuentaActiva(c) {
   document.addEventListener('visibilitychange', () => {
     const panel = document.getElementById('panel-notifpush');
     if (!document.hidden && panel && panel.classList.contains('activo')) actualizarPanelNotificaciones();
+    if (!document.hidden && verificarInactividadAlVolver()) return; // pasaron 10 min o mas fuera de la app: se cerro la sesion
     if (!document.hidden && tokenActual && intervaloSincronizacion) sincronizarDatos(); // al volver a la app: ponerse al dia
   });
   window.addEventListener('online', () => { if (tokenActual && intervaloSincronizacion) sincronizarDatos(true); });
@@ -7787,7 +7789,100 @@ function esCuentaActiva(c) {
     }
   }
 
+  // ---------- Cierre de sesion por inactividad ----------
+  // 10 minutos sin tocar la app (con la pantalla a la vista) o 10 minutos fuera de ella
+  // (en segundo plano) cierran la sesion. Un minuto antes se muestra un aviso.
+  // Las notificaciones push no se ven afectadas: las maneja el service worker.
+  const INACTIVIDAD_MS = 10 * 60 * 1000;
+  const AVISO_INACTIVIDAD_MS = 60 * 1000;
+  let ultimaActividadTs = Date.now();
+  let horaPasoSegundoPlano = null;
+  let temporizadorInactividad = null;
+  let escuchasInactividadPuestas = false;
+
+  function marcarActividad() {
+    ultimaActividadTs = Date.now();
+    if (avisoInactividadVisible()) ocultarAvisoInactividad();
+  }
+
+  function avisoInactividadVisible() {
+    const el = document.getElementById('aviso-inactividad');
+    return !!el && el.style.display !== 'none';
+  }
+
+  function ocultarAvisoInactividad() {
+    const el = document.getElementById('aviso-inactividad');
+    if (el) el.style.display = 'none';
+  }
+
+  function mostrarAvisoInactividad(segundos) {
+    let el = document.getElementById('aviso-inactividad');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'aviso-inactividad';
+      el.setAttribute('role', 'alert');
+      el.style.cssText = 'position:fixed; left:12px; right:12px; bottom:16px; z-index:10000; background:#b45309; color:#fff; padding:12px 14px; border-radius:12px; box-shadow:0 4px 16px rgba(0,0,0,0.35); display:flex; align-items:center; gap:12px; font-size:0.9rem;';
+      el.innerHTML = '<span id="aviso-inactividad-texto" style="flex:1;"></span><button type="button" id="aviso-inactividad-boton" style="background:#fff; color:#b45309; border:0; border-radius:8px; padding:8px 12px; font-weight:600;">Continuar</button>';
+      document.body.appendChild(el);
+      document.getElementById('aviso-inactividad-boton').addEventListener('click', marcarActividad);
+    }
+    document.getElementById('aviso-inactividad-texto').textContent = 'Tu sesión se cerrará en ' + segundos + ' s por inactividad.';
+    el.style.display = 'flex';
+  }
+
+  function cerrarSesionPorInactividad() {
+    cerrarSesion();
+    const errEl = document.getElementById('login-error');
+    errEl.textContent = 'Tu sesión se cerró por inactividad. Inicia sesión de nuevo para continuar.';
+    errEl.style.display = 'block';
+  }
+
+  function revisarInactividad() {
+    if (!tokenActual) return;
+    const inactivo = Date.now() - ultimaActividadTs;
+    if (inactivo >= INACTIVIDAD_MS) {
+      cerrarSesionPorInactividad();
+    } else if (inactivo >= INACTIVIDAD_MS - AVISO_INACTIVIDAD_MS && !document.hidden) {
+      mostrarAvisoInactividad(Math.max(1, Math.ceil((INACTIVIDAD_MS - inactivo) / 1000)));
+    }
+  }
+
+  // Se llama al volver a la app desde segundo plano. Devuelve true si cerro la sesion.
+  function verificarInactividadAlVolver() {
+    const salio = horaPasoSegundoPlano;
+    horaPasoSegundoPlano = null;
+    if (!tokenActual) return false;
+    if (salio && Date.now() - salio >= INACTIVIDAD_MS) {
+      cerrarSesionPorInactividad();
+      return true;
+    }
+    ultimaActividadTs = Date.now(); // volvio a tiempo: cuenta como actividad
+    ocultarAvisoInactividad();
+    return false;
+  }
+
+  function iniciarControlInactividad() {
+    ultimaActividadTs = Date.now();
+    horaPasoSegundoPlano = document.hidden ? Date.now() : null;
+    if (!escuchasInactividadPuestas) {
+      escuchasInactividadPuestas = true;
+      ['pointerdown', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(ev =>
+        document.addEventListener(ev, () => { if (tokenActual) marcarActividad(); }, { passive: true, capture: true }));
+      document.addEventListener('visibilitychange', () => { if (document.hidden && tokenActual) horaPasoSegundoPlano = Date.now(); });
+    }
+    if (temporizadorInactividad) clearInterval(temporizadorInactividad);
+    temporizadorInactividad = setInterval(revisarInactividad, 5000);
+  }
+
+  function detenerControlInactividad() {
+    if (temporizadorInactividad) { clearInterval(temporizadorInactividad); temporizadorInactividad = null; }
+    horaPasoSegundoPlano = null;
+    ocultarAvisoInactividad();
+  }
+
   function cerrarSesion() {
+    detenerControlInactividad();
+    try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) { /* no es critico */ }
     tokenActual = null;
     horaInicioSesion = null;
     precarga = null;
