@@ -1857,7 +1857,7 @@
 
   // Solo tu actualizas este numero (version semantica); la fecha ya no se escribe a mano,
   // se calcula sola con document.lastModified (la fecha real con la que GitHub sirvio el archivo).
-  const VERSION_APP = "32.2";
+  const VERSION_APP = "32.3";
 
   const fechaModificacion = new Date(document.lastModified);
   const fechaFormateada = fechaModificacion.toLocaleString('es-DO', {
@@ -2874,55 +2874,168 @@ function esCuentaActiva(c) {
   // Corrige el saldo actual sin tocar "Saldo inicial": calcula la diferencia entre
   // lo que el usuario dice que es real y lo que el sistema tiene calculado, y la
   // registra como una transaccion de ajuste (queda un rastro visible del cambio).
-  async function ajustarSaldoCuenta(id) {
+  // ---------- Ajustar saldo, con motivo ----------
+  // El motivo decide la categoria del movimiento: asi un cashback, un interes o una comision no quedan
+  // mezclados con las correcciones. "Correccion" se comporta exactamente como antes.
+  function ajusteMotivos(cuenta, aFavor) {
+    const tipo = cuenta['Tipo'], esTarjeta = tipo === 'Tarjeta de credito', esEfectivo = tipo === 'Efectivo';
+    const corr = { id: 'correccion', label: 'Corrección', categoria: 'Ajuste de saldo', etiqueta: 'Ajuste de saldo' };
+    if (aFavor) {
+      if (esTarjeta) return [corr, { id: 'cashback', label: 'Cashback', categoria: 'Cashback', acredita: true }, { id: 'bonificacion', label: 'Otra bonificación', categoria: 'Bonificaciones' }];
+      if (esEfectivo) return [corr, { id: 'otro-ingreso', label: 'Otro ingreso', categoria: 'Otros ingresos' }];
+      return [corr, { id: 'cashback', label: 'Cashback', categoria: 'Cashback', acredita: true },
+        { id: 'interes', label: 'Intereses ganados', categoria: 'Intereses ganados' },
+        { id: 'rendimiento', label: 'Rendimiento de inversión', categoria: 'Rendimiento de inversión' },
+        { id: 'otro-ingreso', label: 'Otro ingreso', categoria: 'Otros ingresos' }];
+    }
+    if (esTarjeta) return [corr, { id: 'cargo', label: 'Interés o cargo del banco', categoria: 'Intereses y cargos' }, { id: 'otro-gasto', label: 'Otro gasto', categoria: 'Otros' }];
+    if (esEfectivo) return [corr, { id: 'otro-gasto', label: 'Otro gasto', categoria: 'Otros' }];
+    return [corr, { id: 'comision', label: 'Comisión o cargo del banco', categoria: 'Comisiones bancarias' }, { id: 'otro-gasto', label: 'Otro gasto', categoria: 'Otros' }];
+  }
+
+  async function asegurarCategoriaAjuste(nombre, tipo) {
+    const existe = categoriasCache.some(c => pseNormalizar(c['Nombre']) === pseNormalizar(nombre));
+    if (existe) return;
+    const r = await llamarAPI('addCategoria', { nombre: nombre, tipo: tipo, icono: '' });
+    if (!r.ok) throw new Error('No se pudo crear la categoría "' + nombre + '"');
+    await cargarCategorias();
+  }
+
+  function cerrarModalAjuste() {
+    const m = document.getElementById('modal-ajuste');
+    if (m) m.remove();
+  }
+
+  function ajustarSaldoCuenta(id) {
     const cuenta = cuentasCache.find(c => String(c['ID']) === String(id));
     if (!cuenta) return;
+    cerrarModalAjuste();
 
     const esPasivo = cuenta['Tipo'] === 'Tarjeta de credito';
     const saldoActual = calcularSaldoCuenta(cuenta['Nombre']);
-    const pregunta = esPasivo
-      ? '¿Cuánto debes REALMENTE en "' + cuenta['Nombre'] + '" ahora? (según tu banco)'
-      : '¿Cuál es el saldo REAL de "' + cuenta['Nombre'] + '" ahora? (según tu banco)';
+    const destinos = cuentasCache.filter(c => esCuentaActiva(c) && c['Tipo'] !== 'Tarjeta de credito' && String(c['ID']) !== String(cuenta['ID']));
+    const estilo = {
+      lbl: 'display:block; margin:12px 0 4px; color:var(--texto-secundario); font-size:0.85rem;',
+      op: 'display:flex; align-items:center; gap:10px; border:1px solid var(--borde); border-radius:10px; padding:10px 12px; margin-top:6px; cursor:pointer;'
+    };
+    const fondo = document.createElement('div');
+    fondo.id = 'modal-ajuste';
+    fondo.style.cssText = 'position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9998; display:flex; align-items:center; justify-content:center; padding:12px;';
+    fondo.innerHTML = `
+      <div style="background:var(--superficie); color:var(--texto); border:1px solid var(--borde); border-radius:14px; padding:16px; width:100%; max-width:380px; max-height:92vh; overflow:auto;" role="dialog" aria-modal="true">
+        <h3 style="margin:0 0 4px;">Ajustar saldo</h3>
+        <div style="color:var(--texto-secundario); font-size:0.85rem;">${escaparHtml(cuenta['Nombre'])}</div>
+        <div id="aj-bloque-valor">
+          <label style="${estilo.lbl}" for="aj-valor">${esPasivo ? '¿Cuánto debes realmente? (según tu banco)' : '¿Cuál es el saldo real? (según tu banco)'}</label>
+          <input type="text" inputmode="decimal" id="aj-valor" autocomplete="off" value="${saldoActual.toFixed(2)}">
+        </div>
+        <div id="aj-bloque-cashback" style="display:none;">
+          <label style="${estilo.lbl}" for="aj-monto-cb">Monto del cashback (RD$)</label>
+          <input type="text" inputmode="decimal" id="aj-monto-cb" autocomplete="off">
+        </div>
+        <div id="aj-diferencia" style="color:var(--texto-secundario); font-size:0.85rem; margin-top:6px;"></div>
+        <div id="aj-motivos"></div>
+        <div id="aj-acredita" style="display:none;">
+          <label style="${estilo.lbl}" for="aj-destino">El cashback se acredita a</label>
+          <select id="aj-destino">
+            <option value="misma">${esPasivo ? 'La tarjeta (baja la deuda)' : 'Esta misma cuenta'}</option>
+            ${destinos.map(d => '<option value="' + escaparHtml(String(d['ID'])) + '">' + escaparHtml(d['Nombre']) + '</option>').join('')}
+          </select>
+          <div id="aj-nota-destino" style="color:var(--texto-secundario); font-size:0.8rem; margin-top:4px;"></div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:16px;">
+          <button type="button" id="aj-guardar" style="flex:1;">Guardar ajuste</button>
+          <button type="button" class="secundario" id="aj-cancelar">Cancelar</button>
+        </div>
+      </div>`;
+    document.body.appendChild(fondo);
 
-    const respuesta = prompt(pregunta, saldoActual.toFixed(2));
-    if (respuesta === null) return;
-    const nuevoValor = parseFloat(respuesta);
-    if (isNaN(nuevoValor)) {
-      mostrarMensaje('El valor ingresado no es válido', 'error');
-      return;
-    }
+    let motivoId = 'correccion';
+    const $ = x => document.getElementById(x);
+    const num = txt => parseFloat(String(txt == null ? '' : txt).replace(/[^0-9.\-]/g, ''));
+    const estado = () => {
+      const nuevo = num($('aj-valor').value);
+      const dif = isNaN(nuevo) ? 0 : nuevo - saldoActual;
+      const sinCambio = isNaN(nuevo) || Math.abs(dif) < 0.01;
+      const aFavor = esPasivo ? dif < 0 : dif > 0;
+      return { nuevo: nuevo, dif: dif, sinCambio: sinCambio, aFavor: aFavor };
+    };
+    const modoCashbackAOtra = () => motivoId === 'cashback' && $('aj-destino').value !== 'misma';
 
-    const diferencia = nuevoValor - saldoActual;
-    if (Math.abs(diferencia) < 0.01) {
-      mostrarMensaje('El saldo ya está correcto, no se registró ningún ajuste', 'ok');
-      return;
-    }
+    const pintar = () => {
+      const e = estado();
+      const lista = ajusteMotivos(cuenta, e.aFavor);
+      if (!lista.some(m => m.id === motivoId)) motivoId = 'correccion';
+      const aOtra = modoCashbackAOtra();
+      $('aj-bloque-valor').style.display = aOtra ? 'none' : 'block';
+      $('aj-bloque-cashback').style.display = aOtra ? 'block' : 'none';
+      const m = lista.find(x => x.id === motivoId);
+      $('aj-acredita').style.display = (m && m.acredita && (e.aFavor || aOtra)) ? 'block' : 'none';
+      $('aj-nota-destino').textContent = aOtra ? 'La cuenta de origen no se modifica: el cashback se suma a la cuenta elegida.' : '';
+      if (aOtra) $('aj-diferencia').textContent = '';
+      else if (e.sinCambio) $('aj-diferencia').textContent = 'Escribe el valor real para ver la diferencia.';
+      else $('aj-diferencia').textContent = (e.aFavor ? 'Diferencia a tu favor: ' : 'Diferencia en tu contra: ') + 'RD$' + Math.abs(e.dif).toLocaleString('es-DO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const cont = $('aj-motivos');
+      if (e.sinCambio && !aOtra) { cont.innerHTML = ''; return; }
+      cont.innerHTML = '<label style="' + estilo.lbl + '">Motivo</label>' + lista.map(x =>
+        '<label style="' + estilo.op + (x.id === motivoId ? ' border-color:var(--teal); background:var(--teal-claro);' : '') + '">' +
+        '<input type="radio" name="aj-motivo" value="' + x.id + '"' + (x.id === motivoId ? ' checked' : '') + ' style="width:auto; margin:0;">' +
+        '<span style="flex:1;">' + escaparHtml(x.label) + '</span>' +
+        (x.etiqueta ? '<span style="font-size:0.7rem; color:var(--mango);">' + escaparHtml(x.etiqueta) + '</span>' : '') + '</label>').join('');
+      cont.querySelectorAll('input[name="aj-motivo"]').forEach(r => r.addEventListener('change', () => { motivoId = r.value; pintar(); }));
+    };
+    $('aj-valor').addEventListener('input', pintar);
+    $('aj-destino').addEventListener('change', pintar);
+    $('aj-cancelar').addEventListener('click', cerrarModalAjuste);
+    fondo.addEventListener('click', ev => { if (ev.target === fondo) cerrarModalAjuste(); });
+    pintar();
 
-    // Para cuentas normales: si el saldo real es mayor, es un ingreso; si es menor, un gasto.
-    // Para tarjetas (pasivo): si la deuda real es mayor, es un gasto; si es menor, un ingreso.
-    let tipoAjuste;
-    if (!esPasivo) tipoAjuste = diferencia > 0 ? 'ingreso' : 'gasto';
-    else tipoAjuste = diferencia > 0 ? 'gasto' : 'ingreso';
-
-    try {
-      const resp = await llamarAPI('addTransaccion', {
-        tipo: tipoAjuste,
-        monto: Math.abs(diferencia),
-        categoria: 'Ajuste de saldo',
-        cuenta: cuenta['Nombre'],
-        descripcion: 'Ajuste de saldo (corrección manual)',
-        fuente: 'ajuste'
-      });
-      if (resp.ok) {
-        mostrarMensaje('Saldo ajustado correctamente', 'ok');
-        await cargarTransacciones();
-        actualizarUltimaSincronizacion();
+    $('aj-guardar').addEventListener('click', async () => {
+      const e = estado();
+      const aOtra = modoCashbackAOtra();
+      let monto, tipoMov, cuentaMov, motivo;
+      if (aOtra) {
+        monto = num($('aj-monto-cb').value);
+        if (!(monto > 0)) { mostrarMensaje('Escribe el monto del cashback', 'error'); return; }
+        const dest = destinos.find(d => String(d['ID']) === $('aj-destino').value);
+        if (!dest) { mostrarMensaje('Elige la cuenta donde se acredita', 'error'); return; }
+        tipoMov = 'ingreso'; cuentaMov = dest['Nombre'];
+        motivo = ajusteMotivos(cuenta, true).find(m => m.id === 'cashback');
       } else {
-        mostrarMensaje('Error al ajustar: ' + resp.error, 'error');
+        if (isNaN(e.nuevo)) { mostrarMensaje('El valor ingresado no es válido', 'error'); return; }
+        if (e.sinCambio) { cerrarModalAjuste(); mostrarMensaje('El saldo ya está correcto, no se registró ningún ajuste', 'ok'); return; }
+        monto = Math.round(Math.abs(e.dif) * 100) / 100;
+        // Cuentas normales: saldo real mayor = ingreso. Tarjetas (pasivo): deuda real mayor = gasto.
+        tipoMov = esPasivo ? (e.dif > 0 ? 'gasto' : 'ingreso') : (e.dif > 0 ? 'ingreso' : 'gasto');
+        cuentaMov = cuenta['Nombre'];
+        motivo = ajusteMotivos(cuenta, e.aFavor).find(m => m.id === motivoId) || ajusteMotivos(cuenta, e.aFavor)[0];
       }
-    } catch (err) {
-      mostrarMensaje('No se pudo ajustar: ' + err.message, 'error');
-    }
+      const boton = $('aj-guardar');
+      boton.disabled = true;
+      try {
+        if (motivo.id !== 'correccion') await asegurarCategoriaAjuste(motivo.categoria, tipoMov); // la correccion sigue como antes: sin crear categoria
+        const resp = await llamarAPI('addTransaccion', {
+          tipo: tipoMov,
+          monto: monto,
+          categoria: motivo.categoria,
+          cuenta: cuentaMov,
+          descripcion: motivo.id === 'correccion' ? 'Ajuste de saldo (corrección manual)' : motivo.label + ' (ajuste de saldo)',
+          fuente: 'ajuste'
+        });
+        if (resp.ok) {
+          cerrarModalAjuste();
+          mostrarMensaje('Saldo ajustado correctamente', 'ok');
+          await cargarTransacciones();
+          actualizarUltimaSincronizacion();
+        } else {
+          boton.disabled = false;
+          mostrarMensaje('Error al ajustar: ' + resp.error, 'error');
+        }
+      } catch (err) {
+        boton.disabled = false;
+        mostrarMensaje('No se pudo ajustar: ' + err.message, 'error');
+      }
+    });
   }
 
   async function eliminarCuenta(id) {
@@ -7400,9 +7513,12 @@ function esCuentaActiva(c) {
       const k = pseClaveMes(f);
       if (g.primera === null || k < g.primera) g.primera = k;
       const tipo = t['Tipo (ingreso/gasto)'];
-      if (tipo === 'ingreso') { g.ingresoTotal[k] = (g.ingresoTotal[k] || 0) + monto; return; }
+      // Lo que nace de un ajuste de saldo (cashback, intereses, rendimientos, correcciones) no es ingreso base ni gasto habitual.
+      const esAjuste = String(t['Fuente (manual/OCR)'] || t['Fuente'] || '') === 'ajuste';
+      if (tipo === 'ingreso') { if (!esAjuste) g.ingresoTotal[k] = (g.ingresoTotal[k] || 0) + monto; return; }
       if (tipo !== 'gasto') return;
       const cat = t['Categoria'] ? String(t['Categoria']) : PSE_SIN_CATEGORIA;
+      if (esAjuste && cat === 'Ajuste de saldo') return;
       const porMes = g.gasto[cat] || (g.gasto[cat] = {});
       porMes[k] = (porMes[k] || 0) + monto;
       g.gastoTotal[k] = (g.gastoTotal[k] || 0) + monto;
